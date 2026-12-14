@@ -1,0 +1,20 @@
+{
+  "updated_at": "示例数据（部署后点 Actions → Run workflow 即可拉取 3GPP 最新日程）",
+  "meetings": [
+    {
+      "id": "RAN2_137",
+      "meeting_code": "RAN2#137",
+      "wg_name": "RAN2",
+      "start_date": "2027-01-25",
+      "end_date": "2027-01-29",
+      "location": "Kobe, JP",
+      "file": "data/RAN2_137.json",
+      "source_files": [
+        "Demo_Sample_Schedule.docx"
+      ],
+      "item_count": 3,
+      "last_synced_at": "示例数据（部署后点 Actions → Run workflow 即可拉取 3GPP 最新日程）",
+      "managed_by": "github_actions"
+    }
+  ]
+}

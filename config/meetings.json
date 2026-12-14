@@ -1,0 +1,57 @@
+{
+  "timezone": "Asia/Shanghai",
+  "default_keywords": [
+    "schedule",
+    "offline",
+    "timeplan",
+    "time_plan",
+    "breakout"
+  ],
+  "meetings": [
+    {
+      "id": "RAN2_137",
+      "meeting_code": "RAN2#137",
+      "wg_name": "RAN2",
+      "start_date": "2027-01-25",
+      "end_date": "2027-01-29",
+      "location": "Kobe, JP",
+      "enabled": true,
+      "auto_latest": false,
+      "remote_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_137/Agenda/",
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/Agenda/",
+        "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_137/Inbox/"
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "breakout"
+      ]
+    },
+    {
+      "id": "RAN2_LATEST",
+      "meeting_code": "RAN2 (最新届自动追踪)",
+      "wg_name": "RAN2",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": false,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/"
+      ],
+      "folder_pattern": "^TSGR2_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    }
+  ]
+}

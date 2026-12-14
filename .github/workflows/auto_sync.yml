@@ -1,0 +1,84 @@
+name: Auto Sync 3GPP Schedule
+
+on:
+  schedule:
+    # 会议周（周一至周五 UTC 00:00~14:00，覆盖亚太与欧洲会场时间）每 30 分钟自动直连 3GPP FTP 更新
+    - cron: "*/30 0-14 * * 1-5"
+    # 其余时间（含周末）每 6 小时检查一次，确保会前首版日程自动上线
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force_sync:
+        description: "强制重新解析并覆写（忽略版本签名缓存）"
+        required: false
+        default: "false"
+        type: boolean
+      meeting_code:
+        description: "可选：临时拉取单场会议号（如 RAN2#137）"
+        required: false
+        default: ""
+        type: string
+      remote_url:
+        description: "可选：临时指定 3GPP FTP 目录或文件直链"
+        required: false
+        default: ""
+        type: string
+      start_date:
+        description: "可选：会议开始日期 YYYY-MM-DD（用于自动补全 .ics 日期）"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-3gpp-schedule
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run 3GPP FTP Schedule Sync
+        env:
+          FORCE_SYNC: ${{ github.event.inputs.force_sync }}
+          IN_MEETING: ${{ github.event.inputs.meeting_code }}
+          IN_URL: ${{ github.event.inputs.remote_url }}
+          IN_START: ${{ github.event.inputs.start_date }}
+        run: |
+          ARGS=()
+          if [ "$FORCE_SYNC" = "true" ]; then
+            ARGS+=(--force)
+          fi
+          if [ -n "$IN_MEETING" ] && [ -n "$IN_URL" ]; then
+            ARGS+=(--meeting-code "$IN_MEETING" --remote-url "$IN_URL")
+            if [ -n "$IN_START" ]; then
+              ARGS+=(--start-date "$IN_START")
+            fi
+          fi
+          python scripts/sync_3gpp_schedule.py "${ARGS[@]}"
+
+      - name: Commit & Push only when schedule data changed
+        run: |
+          git config user.name "3GPP Schedule Bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No schedule changes detected. Skipping commit."
+          else
+            git commit -m "chore(schedule): auto-sync 3GPP meeting schedule [skip ci]"
+            git push
+          fi

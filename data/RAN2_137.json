@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "meeting": {
+    "id": "RAN2_137",
+    "meeting_code": "RAN2#137",
+    "wg_name": "RAN2",
+    "start_date": "2027-01-25",
+    "end_date": "2027-01-29",
+    "location": "Kobe, JP"
+  },
+  "last_synced_at": "示例数据（部署后点 Actions → Run workflow 即可拉取 3GPP 最新日程）",
+  "source_files": [
+    "Demo_Sample_Schedule.docx"
+  ],
+  "source_urls": [],
+  "source_sig": "demo_v0",
+  "content_hash": "demo",
+  "diff_stats": {
+    "new": 1,
+    "updated": 1,
+    "cancelled": 0
+  },
+  "items": [
+    {
+      "day_label": "Mon",
+      "schedule_date": "2027-01-25",
+      "day_display": "2027-01-25 Mon",
+      "time_slot": "09:00-10:30",
+      "room": "Main room",
+      "session_type": "Online",
+      "agenda_item": "6.0, 6.0.1, 7.0",
+      "topic": "[6.0] R18 common\n[6.0.1] UE capabilities\n[7.0] NR Rel-19/20 general",
+      "chair_or_lead": "Chair",
+      "status": "Normal",
+      "change_flag": "",
+      "prev_schedule_info": "",
+      "notes": ""
+    },
+    {
+      "day_label": "Mon",
+      "schedule_date": "2027-01-25",
+      "day_display": "2027-01-25 Mon",
+      "time_slot": "11:00-12:30",
+      "room": "Main room",
+      "session_type": "Online",
+      "agenda_item": "9.1",
+      "topic": "[9.1] 6G Radio Study — AI/ML & Data Collection",
+      "chair_or_lead": "FL",
+      "status": "Normal",
+      "change_flag": "NEW",
+      "prev_schedule_info": "",
+      "notes": ""
+    },
+    {
+      "day_label": "Mon",
+      "schedule_date": "2027-01-25",
+      "day_display": "2027-01-25 Mon",
+      "time_slot": "11:00-12:30",
+      "room": "Breakout 1",
+      "session_type": "Offline",
+      "agenda_item": "9.3.2.5",
+      "topic": "[9.3.2.5] 6G Sensing / ISAC Offline Discussion",
+      "chair_or_lead": "Moderator",
+      "status": "Changed",
+      "change_flag": "UPDATED",
+      "prev_schedule_info": "原 2027-01-25 Mon 14:00-15:30 · Breakout 2",
+      "notes": ""
+    }
+  ]
+}
