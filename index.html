@@ -68,6 +68,7 @@
     .ctrl {
       height: 30px; padding: 3px 8px; font-size: 12.5px; background: #fff;
       border: 1px solid #cbd5e1; border-radius: 6px; color: var(--text); font-family: inherit;
+      max-width: 220px; overflow: hidden; text-overflow: ellipsis;
     }
     .ctrl:focus { outline: none; border-color: #60a5fa; }
     .pill-btn {
@@ -86,7 +87,7 @@
     .banner.conflict { background: #fef2f2; border: 1px solid #fca5a5; border-left: 4px solid #dc2626; color: #991b1b; }
     .banner.change { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; color: #92400e; }
 
-    .badge { display: inline-block; padding: 1.5px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .badge { display: inline-block; padding: 1.5px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: normal; word-break: break-word; line-height: 1.35; }
     .b-blue { background: #dbeafe; color: #1d4ed8; }
     .b-green { background: #dcfce7; color: #15803d; }
     .b-amber { background: #fef3c7; color: #92400e; }
@@ -97,8 +98,9 @@
     .badge-click:hover { filter: brightness(0.93); }
 
     .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table.sch-list-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; background: #fff; min-width: 780px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef2f6; vertical-align: top; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef2f6; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
     th { background: #f8fafc; font-weight: 700; color: #475569; font-size: 12.5px; white-space: nowrap; }
     tbody tr:hover { background: #fafcff; }
     tr.is-conflict { background: #fef2f2 !important; }
@@ -352,12 +354,13 @@
       }
       const fDay = document.getElementById("fDay");
       const oldDay = fDay.value;
-      fDay.innerHTML = `<option value="">全部日期 (${days.length})</option>` + days.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+      const shortOpt = (s, n = 28) => s.length > n ? s.slice(0, n) + "…" : s;
+      fDay.innerHTML = `<option value="">全部日期 (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
       if (days.includes(oldDay)) fDay.value = oldDay;
 
       const fRoom = document.getElementById("fRoom");
       const oldRoom = fRoom.value;
-      fRoom.innerHTML = `<option value="">全部会场 (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+      fRoom.innerHTML = `<option value="">全部会场 (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}" title="${esc(r)}">${esc(shortOpt(r, 26))}</option>`).join("");
       if (rooms.includes(oldRoom)) fRoom.value = oldRoom;
     }
 
@@ -556,16 +559,16 @@
 
       box.innerHTML = `
         <div class="tbl-wrap">
-          <table>
+          <table class="sch-list-tbl">
             <thead>
               <tr>
                 <th style="width:36px;text-align:center;" title="标星关注（仅保存在您的浏览器）">★</th>
-                <th style="width:124px;">日期 / 星期</th>
-                <th style="width:105px;">时间段</th>
-                <th style="width:142px;">会场 / 类型</th>
-                <th style="width:108px;">Agenda</th>
+                <th style="width:118px;">日期 / 星期</th>
+                <th style="width:102px;">时间段</th>
+                <th style="width:148px;">会场 / 类型</th>
+                <th style="width:118px;">Agenda</th>
                 <th>讨论课题与变动提示</th>
-                <th style="width:165px;">主持 / 个人备注</th>
+                <th style="width:168px;">主持 / 个人备注</th>
               </tr>
             </thead>
             <tbody>
