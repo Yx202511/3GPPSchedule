@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -26,6 +26,7 @@
       font-family: inherit; cursor: pointer; max-width: 260px;
     }
     .sh-mt-select option { background: #0f172a; color: #fff; }
+    .sh-pill.exp { background: rgba(245, 158, 11, 0.22); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
     .sh-pill {
       display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
       border-radius: 999px; font-size: 11px; font-weight: 700;
@@ -168,17 +169,17 @@
   <header class="share-header">
     <div class="sh-brand">
       <div class="sh-title-row">
-        <span class="sh-title" id="hdrTitle">📅 3GPP 会议日程</span>
-        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="切换已同步的 3GPP 会议"></select>
-        <span class="sh-pill" id="hdrModePill">☁️ GitHub Actions 自动同步</span>
+        <span class="sh-title" id="hdrTitle">📅 3GPP Meeting Schedule</span>
+        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Switch 3GPP meeting"></select>
+        <span class="sh-pill" id="hdrModePill">☁️ GitHub Actions Auto-Sync</span>
       </div>
-      <div class="sh-meta" id="hdrMeta">正在加载会议日程清单...</div>
+      <div class="sh-meta" id="hdrMeta">Loading meeting schedule manifest...</div>
     </div>
     <div class="sh-head-right">
-      <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="复制当前会议直达链接发给同事">🔗 复制链接</button>
-      <button type="button" class="hdr-btn" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="开启后每 2 分钟拉取最新日程 JSON">📡 自动刷新: 关</button>
-      <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)">🔄 刷新最新</button>
-      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="优先导出我标星关注的日程，若未标星则导出当前筛选列表">📅 导出 .ics</button>
+      <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link for this meeting">🔗 Copy Link</button>
+      <button type="button" class="hdr-btn" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Auto-refresh schedule JSON every 2 minutes">📡 Auto-Refresh: Off</button>
+      <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)">🔄 Refresh</button>
+      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions first, or filtered sessions if none starred">📅 Export .ics</button>
     </div>
   </header>
 
@@ -187,32 +188,32 @@
       <div class="toolbar">
         <div class="tb-left">
           <div class="seg-pills">
-            <button type="button" class="seg-pill active" id="btnModeList" onclick="setViewMode('list')">📋 列表</button>
-            <button type="button" class="seg-pill" id="btnModeMatrix" onclick="setViewMode('matrix')">🗓️ 会场矩阵</button>
+            <button type="button" class="seg-pill active" id="btnModeList" onclick="setViewMode('list')">📋 List</button>
+            <button type="button" class="seg-pill" id="btnModeMatrix" onclick="setViewMode('matrix')">🗓️ Matrix</button>
           </div>
-          <input type="text" id="fQuery" class="ctrl" style="flex:1;min-width:160px;max-width:280px;" placeholder="🔍 搜课题 / Agenda / 会场 / 主持 / 我的备注..." oninput="renderAll()" />
-          <select id="fDay" class="ctrl" onchange="renderAll()"><option value="">全部日期</option></select>
-          <select id="fRoom" class="ctrl" onchange="renderAll()"><option value="">全部会场</option></select>
+          <input type="text" id="fQuery" class="ctrl" style="flex:1;min-width:160px;max-width:280px;" placeholder="🔍 Search topic / AI / room / chair / my note..." oninput="renderAll()" />
+          <select id="fDay" class="ctrl" onchange="renderAll()"><option value="">All Dates</option></select>
+          <select id="fRoom" class="ctrl" onchange="renderAll()"><option value="">All Rooms</option></select>
           <select id="fType" class="ctrl" onchange="renderAll()">
             <option value="">Online + Offline</option>
-            <option value="Online">🟢 仅 Online</option>
-            <option value="Offline">🟠 仅 Offline</option>
+            <option value="Online">🟢 Online Only</option>
+            <option value="Offline">🟠 Offline Only</option>
           </select>
-          <button type="button" class="pill-btn" id="btnOnlyStar" onclick="toggleOnlyStarred()">⭐ 我的关注 (<span id="starCnt">0</span>)</button>
-          <button type="button" class="pill-btn" id="btnOnlyChanged" onclick="toggleOnlyChanged()" style="display:none;">🔄 仅看变动 (<span id="chgCnt">0</span>)</button>
-          <button type="button" class="pill-btn" id="btnReset" style="display:none;color:#b45309;border-color:#fcd34d;background:#fffbeb;" onclick="resetFilters()">✕ 重置</button>
+          <button type="button" class="pill-btn" id="btnOnlyStar" onclick="toggleOnlyStarred()">⭐ Starred (<span id="starCnt">0</span>)</button>
+          <button type="button" class="pill-btn" id="btnOnlyChanged" onclick="toggleOnlyChanged()" style="display:none;">🔄 Changes (<span id="chgCnt">0</span>)</button>
+          <button type="button" class="pill-btn" id="btnReset" style="display:none;color:#b45309;border-color:#fcd34d;background:#fffbeb;" onclick="resetFilters()">✕ Reset</button>
         </div>
         <div class="tb-right">
-          <span id="matchHint" style="font-size:12px;color:#64748b;font-weight:700;"></span>
+      document.getElementById("matchHint").textContent = `Showing ${list.length} of ${STATE.items.length} sessions`;
         </div>
       </div>
 
       <div id="bannersBox"></div>
-      <div id="contentBox"><div class="empty">⏳ 正在加载会议日程...</div></div>
+      <div id="contentBox"><div class="empty">⏳ Loading meeting schedule...</div></div>
     </div>
 
     <div class="footer-note">
-      本页面由 GitHub Actions 定时直连 3GPP 官方 FTP 自动解析发布（仅含公开议程）· 您的 ⭐ 关注与个人备注仅保存在您自己的浏览器本地，不会上传服务器。
+      Published via GitHub Actions from 3GPP FTP (public schedule only) · Your ⭐ stars and personal notes are stored locally in your browser only.
     </div>
   </main>
 
@@ -286,10 +287,10 @@
       const fp = itemFingerprint(it);
       if (STATE.prefs.stars[fp]) {
         delete STATE.prefs.stars[fp];
-        showToast("已取消关注");
+      showToast("Unstarred");
       } else {
         STATE.prefs.stars[fp] = 1;
-        showToast("⭐ 已加入「我的关注」（仅保存在您本机浏览器）");
+      showToast("⭐ Added to Starred (saved locally in browser)");
       }
       saveLocalPrefs();
       renderAll();
@@ -300,14 +301,14 @@
       if (!it) return;
       const fp = itemFingerprint(it);
       const cur = STATE.prefs.notes[fp] || "";
-      const next = prompt(`为「${(it.topic || it.agenda_item || "").split("\n")[0].slice(0, 42)}」添加/编辑个人备注（仅存本机浏览器，留空清除）：`, cur);
+      const next = prompt(`Edit personal note for "${(it.topic || it.agenda_item || "").split(/\r?\n/)[0].slice(0, 42)}" (saved locally, leave blank to clear):`, cur);
       if (next === null) return;
       const trimmed = next.trim();
       if (trimmed) STATE.prefs.notes[fp] = trimmed;
       else delete STATE.prefs.notes[fp];
       saveLocalPrefs();
       renderAll();
-      showToast(trimmed ? "📝 个人备注已保存" : "已清除个人备注");
+      showToast(trimmed ? "📝 Note saved" : "Note cleared");
     }
 
     function parseTimeRangeMinutes(slot) {
@@ -355,12 +356,20 @@
       const fDay = document.getElementById("fDay");
       const oldDay = fDay.value;
       const shortOpt = (s, n = 28) => s.length > n ? s.slice(0, n) + "…" : s;
+<<<<<<< HEAD
       fDay.innerHTML = `<option value="">全部日期 (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
+=======
+      fDay.innerHTML = `<option value="">All Dates (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
+>>>>>>> 406f9a0 (ui: full English index.html with Experimental badge)
       if (days.includes(oldDay)) fDay.value = oldDay;
 
       const fRoom = document.getElementById("fRoom");
       const oldRoom = fRoom.value;
+<<<<<<< HEAD
       fRoom.innerHTML = `<option value="">全部会场 (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}" title="${esc(r)}">${esc(shortOpt(r, 26))}</option>`).join("");
+=======
+      fRoom.innerHTML = `<option value="">All Rooms (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}" title="${esc(r)}">${esc(shortOpt(r, 26))}</option>`).join("");
+>>>>>>> 406f9a0 (ui: full English index.html with Experimental badge)
       if (rooms.includes(oldRoom)) fRoom.value = oldRoom;
     }
 
@@ -368,21 +377,23 @@
       const m = STATE.meeting || {};
       const code = m.meeting_code || STATE.currentMeetingId || "3GPP Schedule";
       document.title = `${code} — 3GPP Meeting Schedule`;
-      document.getElementById("hdrTitle").textContent = "📅 3GPP 会议日程";
+      const expFlag = Boolean((STATE.meeting && STATE.meeting.is_experimental) || (STATE.manifest.find(x => x.id === STATE.currentMeetingId) || {}).is_experimental);
+      const expBadge = expFlag ? ' <span class="sh-pill exp" title="Experimental / Archived meeting schedule">🧪 Experimental</span>' : '';
+      document.getElementById("hdrTitle").innerHTML = "📅 3GPP Meeting Schedule" + expBadge;
 
       const bits = [];
-      if (m.wg_name) bits.push(`工作组：<b>${esc(m.wg_name)}</b>`);
-      if (m.start_date) bits.push(`会期：<b>${esc(m.start_date)}${m.end_date ? " ~ " + esc(m.end_date) : ""}</b>`);
-      if (m.location) bits.push(`地点：<b>${esc(m.location)}</b>`);
+      if (m.wg_name) bits.push(`WG: <b>${esc(m.wg_name)}</b>`);
+      if (m.start_date) bits.push(`Dates: <b>${esc(m.start_date)}${m.end_date ? " ~ " + esc(m.end_date) : ""}</b>`);
+      if (m.location) bits.push(`Location: <b>${esc(m.location)}</b>`);
       if (STATE.sourceFiles.length) {
         const srcLinks = STATE.sourceFiles.map((fn, idx) => {
           const u = STATE.sourceUrls[idx];
           return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(fn)}</a>` : `<b>${esc(fn)}</b>`;
         }).join(" + ");
-        bits.push(`源文件：${srcLinks}`);
+      bits.push(`Source: ${srcLinks}`);
       }
-      if (STATE.lastSyncedAt) bits.push(`同步时间：<b>${esc(STATE.lastSyncedAt)}</b>`);
-      document.getElementById("hdrMeta").innerHTML = bits.join(" &nbsp;|&nbsp; ") || "3GPP 公开会议日程";
+      if (STATE.lastSyncedAt) bits.push(`Updated: <b>${esc(STATE.lastSyncedAt)}</b>`);
+      document.getElementById("hdrMeta").innerHTML = bits.join(" &nbsp;|&nbsp; ") || "3GPP Public Meeting Schedule";
     }
 
     function setViewMode(mode) {
@@ -409,16 +420,16 @@
     }
 
     function isItemChanged(it) {
-      return Boolean(it.change_flag || it.status === "Changed" || it.status === "Cancelled" || it.status === "Delayed");
+      if (it.status === "Delayed") out.push('<span class="badge b-purple">🟣 Delayed</span>');
     }
 
     function statusBadgeHtml(it) {
       const out = [];
-      if (it.change_flag === "NEW") out.push('<span class="badge b-green">🆕 新增</span>');
-      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 已变动</span>');
-      else if (it.change_flag === "CANCELLED" || it.status === "Cancelled") out.push('<span class="badge b-red">❌ 已取消</span>');
-      if (it.status === "Delayed") out.push('<span class="badge b-purple">🟣 顺延</span>');
-      else if (it.status === "Done") out.push('<span class="badge b-gray">✅ 已结束</span>');
+      if (it.change_flag === "NEW") out.push('<span class="badge b-green">🆕 New</span>');
+      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
+      else if (it.change_flag === "CANCELLED" || it.status === "Cancelled") out.push('<span class="badge b-red">❌ Cancelled</span>');
+      if (it.status === "Delayed") out.push('<span class="badge b-purple">🟣 Delayed</span>');
+      else if (it.status === "Done") out.push('<span class="badge b-gray">✅ Done</span>');
       return out.join(" ");
     }
 
@@ -466,22 +477,22 @@
       document.getElementById("btnReset").style.display = hasF ? "inline-flex" : "none";
 
       const list = getFilteredIndexedItems();
-      document.getElementById("matchHint").textContent = `显示 ${list.length} / 共 ${STATE.items.length} 场`;
+      document.getElementById("matchHint").textContent = `Showing ${list.length} of ${STATE.items.length} sessions`;
 
       const banners = [];
       if (conflicts.size > 0) {
         banners.push(
           `<div class="banner conflict">` +
-            `<span>⚠️ <b>您的个人关注撞车提醒：</b>您标星的议程中有 <b>${conflicts.size}</b> 场存在同日同时段冲突（已标红高亮）。</span>` +
-            `<button type="button" class="pill-btn" style="height:26px;border-color:#fca5a5;color:#b91c1c;" onclick="STATE.onlyStarred=true;renderAll();">仅看我的关注</button>` +
+            `<span>⚠️ <b>Starred Schedule Conflict:</b> <b>${conflicts.size}</b> of your starred sessions overlap on the same day and time (highlighted in red).</span>` +
+            `<button type="button" class="pill-btn" style="height:26px;border-color:#fca5a5;color:#b91c1c;" onclick="STATE.onlyStarred=true;renderAll();">Starred Only</button>` +
           `</div>`
         );
       }
-      const starredChanged = STATE.items.filter(it => isStarred(it) && (it.change_flag === "UPDATED" || it.change_flag === "CANCELLED" || it.status === "Changed" || it.status === "Cancelled"));
+      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
       if (starredChanged.length > 0) {
         banners.push(
           `<div class="banner change">` +
-            `<span>🔔 <b>您关注的 ${starredChanged.length} 场议程有时间/会场调整或取消：</b>${starredChanged.slice(0, 3).map(x => esc((x.agenda_item ? "AI " + x.agenda_item + " " : "") + (x.topic || "").split("\n")[0].slice(0, 28))).join("；")}</span>` +
+            `<span>🔔 <b>${starredChanged.length} starred session(s) changed or cancelled:</b> ${starredChanged.slice(0, 3).map(x => esc((x.agenda_item ? "AI " + x.agenda_item + " " : "") + (x.topic || "").split(/\r?\n/)[0].slice(0, 28))).join("; ")}</span>` +
           `</div>`
         );
       }
@@ -489,7 +500,7 @@
 
       const box = document.getElementById("contentBox");
       if (!list.length) {
-        box.innerHTML = `<div class="empty">${STATE.items.length ? "当前筛选条件下无匹配议程，可点「✕ 重置」查看全部。" : "本场会议暂未同步到 Schedule 数据。"}</div>`;
+        box.innerHTML = `<div class="empty">${STATE.items.length ? "No matching sessions under current filters. Click ✕ Reset to view all." : "No schedule data synced for this meeting yet."}</div>`;
         return;
       }
 
@@ -497,7 +508,7 @@
         const dayMap = new Map();
         const roomsOrder = [];
         for (const entry of list) {
-          const dk = entry.it.day_display || entry.it.day_label || "未指定日期";
+          const dk = entry.it.day_display || entry.it.day_label || "Unspecified Date";
           if (!dayMap.has(dk)) dayMap.set(dk, []);
           dayMap.get(dk).push(entry);
           const rm = entry.it.room || "Main Room";
@@ -508,15 +519,15 @@
           const times = [];
           const grid = new Map();
           for (const entry of dayEntries) {
-            const ts = entry.it.time_slot || "待定时段";
+            const ts = entry.it.time_slot || "TBD";
             const rm = entry.it.room || "Main Room";
             if (!times.includes(ts)) times.push(ts);
             const gk = ts + "|||" + rm;
             if (!grid.has(gk)) grid.set(gk, []);
             grid.get(gk).push(entry);
           }
-          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} 场 · ${roomsOrder.length} 个会场</span></div>`;
-          html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">时间段</th>${roomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
+          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} session(s) · ${roomsOrder.length} room(s)</span></div>`;
+          html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">Time Slot</th>${roomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
           for (const ts of times) {
             html += `<tr><td style="font-weight:700;color:#334155;white-space:nowrap;background:#fafbfd;">${esc(ts)}</td>`;
             for (const rm of roomsOrder) {
@@ -525,7 +536,7 @@
               html += `<td>` + cells.map(({ it, idx }) => {
                 const isOff = it.session_type === "Offline";
                 const isCan = it.status === "Cancelled";
-                const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
+      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
                 const isConf = conflicts.has(idx);
                 const cls = ["mx-card", isOff ? "offline" : "", isCan ? "cancelled" : (isChg ? "changed" : ""), isConf ? "conflict" : ""].filter(Boolean).join(" ");
                 const myNote = getMyNote(it);
@@ -533,13 +544,13 @@
                   <div class="${cls}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;flex-wrap:wrap;">
                       <span style="display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;">
-                        <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="标星关注">★</button>
+                      <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="Star session">★</button>
                         <span class="badge ${isOff?'b-amber':'b-green'}">${isOff?'Offline':'Online'}</span>
                         ${statusBadgeHtml(it)}
-                        ${isConf ? '<span class="badge b-red">⚠️ 撞车</span>' : ''}
+                        ${isConf ? '<span class="badge b-red">⚠️ Conflict</span>' : ''}
                         ${it.agenda_item ? `<span class="badge b-blue">AI ${esc(it.agenda_item)}</span>` : ''}
                       </span>
-                      <button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">📝</button>
+                      <div style="margin-top:4px;"><button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">${myNote ? "✏️ Edit Note" : "📝 Add Note"}</button></div>
                     </div>
                     <div class="topic-txt">${esc(it.topic)}</div>
                     ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(it.prev_schedule_info)}</span></div>` : ""}
@@ -562,6 +573,7 @@
           <table class="sch-list-tbl">
             <thead>
               <tr>
+<<<<<<< HEAD
                 <th style="width:36px;text-align:center;" title="标星关注（仅保存在您的浏览器）">★</th>
                 <th style="width:118px;">日期 / 星期</th>
                 <th style="width:102px;">时间段</th>
@@ -569,21 +581,30 @@
                 <th style="width:118px;">Agenda</th>
                 <th>讨论课题与变动提示</th>
                 <th style="width:168px;">主持 / 个人备注</th>
+=======
+                <th style="width:36px;text-align:center;" title="Star session (saved locally in browser)">★</th>
+                <th style="width:118px;">Date / Day</th>
+                <th style="width:102px;">Time Slot</th>
+                <th style="width:148px;">Room / Type</th>
+                <th style="width:118px;">Agenda</th>
+                <th>Topic &amp; Change Notes</th>
+                <th style="width:168px;">Chair / My Note</th>
+>>>>>>> 406f9a0 (ui: full English index.html with Experimental badge)
               </tr>
             </thead>
             <tbody>
               ${list.map(({ it, idx }) => {
                 const isOff = it.session_type === "Offline";
                 const isCan = it.status === "Cancelled";
-                const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
+      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
                 const isConf = conflicts.has(idx);
-                const rCls = [isConf ? "is-conflict" : "", isCan ? "is-cancelled" : (it.status === "Done" ? "is-done" : (isChg ? "is-changed" : ""))].filter(Boolean).join(" ");
+      else if (it.status === "Done") out.push('<span class="badge b-gray">✅ Done</span>');
                 const myNote = getMyNote(it);
                 const docMeta = [it.chair_or_lead ? `👤 ${it.chair_or_lead}` : "", it.notes || ""].filter(Boolean).join(" · ");
                 return `
                   <tr class="${rCls}">
-                    <td style="text-align:center;"><button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})">★</button></td>
-                    <td><b>${esc(it.day_display || it.day_label || "-")}</b>${isConf ? '<br/><span class="badge b-red" style="margin-top:3px;">⚠️ 撞车</span>' : ''}</td>
+                      <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="Star session">★</button>
+                    <td><b>${esc(it.day_display || it.day_label || "-")}</b>${isConf ? '<br/><span class="badge b-red" style="margin-top:3px;">⚠️ Conflict</span>' : ''}</td>
                     <td style="white-space:nowrap;font-weight:700;color:#1d4ed8;">${esc(it.time_slot || "-")}</td>
                     <td>
                       <span class="badge b-gray badge-click" onclick="quickSelectFilter('fRoom','${esc(it.room || "").replace(/'/g,"\\'")}')">🏛️ ${esc(it.room || "-")}</span>
@@ -598,7 +619,7 @@
                     <td style="font-size:12px;color:#475569;">
                       ${docMeta ? `<div>${esc(docMeta)}</div>` : ""}
                       ${myNote ? `<div class="my-note-txt">📝 ${esc(myNote)}</div>` : ""}
-                      <div style="margin-top:4px;"><button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">${myNote ? "✏️ 改备注" : "📝 记备注"}</button></div>
+                      <div style="margin-top:4px;"><button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">${myNote ? "✏️ Edit Note" : "📝 Add Note"}</button></div>
                     </td>
                   </tr>
                 `;
@@ -611,7 +632,7 @@
 
     function exportMyIcs() {
       const active = STATE.items.filter(x => x.status !== "Cancelled");
-      if (!active.length) return showToast("⚠️ 暂无可导出的有效日程");
+      if (!active.length) return showToast("⚠️ No active sessions to export");
       const starred = active.filter(x => isStarred(x));
       const targets = starred.length ? starred : getFilteredIndexedItems().map(x => x.it).filter(x => x.status !== "Cancelled");
       const escIcs = s => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
@@ -640,7 +661,7 @@
         count += 1;
       }
       lines.push("END:VCALENDAR");
-      if (!count) return showToast("⚠️ 日程缺少 YYYY-MM-DD 具体日期，请在 config/meetings.json 补全 start_date");
+      if (!count) return showToast("⚠️ Missing YYYY-MM-DD dates; set start_date in config/meetings.json");
       const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -650,7 +671,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast(`📅 已导出 ${count} 场${starred.length ? "⭐您关注的" : "当前筛选"}日程 (.ics)`);
+      showToast(`📅 Exported ${count} ${starred.length ? "starred" : "filtered"} session(s) (.ics)`);
     }
 
     function copyDeepLink() {
@@ -658,9 +679,9 @@
       if (STATE.currentMeetingId) u.searchParams.set("meeting", STATE.currentMeetingId);
       const urlStr = u.toString();
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(urlStr).then(() => showToast("🔗 已复制本场日程直达链接")).catch(() => prompt("请复制链接：", urlStr));
+        navigator.clipboard.writeText(urlStr).then(() => showToast("🔗 Direct meeting link copied")).catch(() => prompt("Copy link:", urlStr));
       } else {
-        prompt("请复制链接：", urlStr);
+        prompt("Copy link:", urlStr);
       }
     }
 
@@ -670,20 +691,20 @@
       if (STATE.refreshTimer) { clearInterval(STATE.refreshTimer); STATE.refreshTimer = null; }
       if (STATE.autoRefresh) {
         btn.classList.add("active");
-        btn.textContent = "📡 自动刷新: 开 (2分)";
+        btn.textContent = "📡 Auto-Refresh: On (2m)";
         STATE.refreshTimer = setInterval(() => refreshCurrentMeeting(false), 120000);
-        showToast("📡 已开启每 2 分钟自动刷新最新日程");
+        showToast("📡 Auto-refresh enabled (every 2 min)");
       } else {
         btn.classList.remove("active");
-        btn.textContent = "📡 自动刷新: 关";
-        showToast("⏸️ 已暂停自动刷新");
+        btn.textContent = "📡 Auto-Refresh: Off";
+        showToast("⏸️ Auto-refresh paused");
       }
     }
 
     async function loadMeetingById(mtId, manualNotify = false) {
       const entry = STATE.manifest.find(x => x.id === mtId) || STATE.manifest[0];
       if (!entry) {
-        document.getElementById("contentBox").innerHTML = `<div class="empty">暂无已发布的会议日程，请先配置 <code>config/meetings.json</code> 并运行一次 GitHub Actions。</div>`;
+        document.getElementById("contentBox").innerHTML = `<div class="empty">No published meeting schedules yet. Configure <code>config/meetings.json</code> and run GitHub Actions.</div>`;
         return;
       }
       STATE.currentMeetingId = entry.id;
@@ -710,10 +731,10 @@
         renderAll();
         if (manualNotify) {
           const nextHash = STATE.items.map(x => `${itemFingerprint(x)}@${x.day_display}|${x.time_slot}|${x.room}|${x.status}`).join(";");
-          showToast(prevHash && prevHash !== nextHash ? "🔄 检测到日程更新，已自动刷新！" : "✓ 已是最新日程");
+          showToast(prevHash && prevHash !== nextHash ? "🔄 Schedule updated and refreshed!" : "✓ Up to date");
         }
       } catch (e) {
-        document.getElementById("contentBox").innerHTML = `<div class="empty">❌ 加载会议数据失败（${esc(e.message)}）。若在本地调试，请使用 <code>python -m http.server</code> 启动，不要直接用 <code>file://</code> 打开。</div>`;
+        document.getElementById("contentBox").innerHTML = `<div class="empty">❌ Failed to load meeting data (${esc(e.message)}). For local preview, run <code>python -m http.server</code> instead of opening via <code>file://</code>.</div>`;
       }
     }
 
@@ -734,15 +755,15 @@
         STATE.manifest = d.meetings || [];
         const sel = document.getElementById("meetingSelect");
         sel.innerHTML = STATE.manifest.length
-          ? STATE.manifest.map(m => `<option value="${esc(m.id)}">${esc(m.meeting_code)}${m.start_date ? " (" + esc(m.start_date.slice(0, 7)) + ")" : ""}</option>`).join("")
-          : `<option value="">暂无会议</option>`;
+          ? STATE.manifest.map(m => `<option value="${esc(m.id)}">${esc(m.meeting_code)}${m.start_date ? " (" + esc(m.start_date.slice(0, 7)) + ")" : ""}${m.is_experimental ? " [Experimental]" : ""}</option>`).join("")
+          : `<option value="">No meetings</option>`;
 
         const urlMt = new URLSearchParams(window.location.search).get("meeting") || "";
         const targetId = STATE.currentMeetingId || urlMt || (STATE.manifest[0] ? STATE.manifest[0].id : "");
         await loadMeetingById(targetId, manualNotify);
       } catch (e) {
-        document.getElementById("hdrMeta").textContent = "加载清单失败";
-        document.getElementById("contentBox").innerHTML = `<div class="empty">⚠️ 无法读取 <code>data/manifest.json</code>（${esc(e.message)}）。<br/>若在本地电脑预览，请在仓库目录运行 <code>python -m http.server 8080</code> 后访问 <code>http://127.0.0.1:8080</code>。</div>`;
+        document.getElementById("hdrMeta").textContent = "Failed to load manifest";
+        document.getElementById("contentBox").innerHTML = `<div class="empty">⚠️ Unable to load <code>data/manifest.json</code> (${esc(e.message)}).<br/>For local preview, run <code>python -m http.server 8080</code> in the repo folder and open <code>http://127.0.0.1:8080</code>.</div>`;
       }
     }
 
