@@ -1,5 +1,5 @@
 {
-  "updated_at": "示例数据（部署后点 Actions → Run workflow 即可拉取 3GPP 最新日程）",
+  "updated_at": "2026-12-14 16:47 (UTC+8)",
   "meetings": [
     {
       "id": "RAN2_137",
@@ -10,10 +10,10 @@
       "location": "Kobe, JP",
       "file": "data/RAN2_137.json",
       "source_files": [
-        "Demo_Sample_Schedule.docx"
+        "R2_136_Schedule_v12.docx"
       ],
-      "item_count": 3,
-      "last_synced_at": "示例数据（部署后点 Actions → Run workflow 即可拉取 3GPP 最新日程）",
+      "item_count": 56,
+      "last_synced_at": "2026-12-14 16:47 (UTC+8)",
       "managed_by": "github_actions"
     }
   ]
