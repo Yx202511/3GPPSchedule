@@ -1,21 +1,21 @@
 {
-  "updated_at": "2026-12-15 16:07 (UTC+8)",
+  "updated_at": "2026-12-15 16:40 (UTC+8)",
   "meetings": [
     {
       "id": "SA_LATEST",
       "meeting_code": "SA#86",
       "wg_name": "SA",
-      "start_date": "",
-      "end_date": "",
-      "location": "3GPP FTP Auto",
+      "start_date": "2026-12-08",
+      "end_date": "2026-12-11",
+      "location": "",
       "file": "data/SA_LATEST.json",
       "source_files": [
         "SP-261007_Agenda.zip"
       ],
       "item_count": 171,
-      "last_synced_at": "2026-12-15 16:07 (UTC+8)",
+      "last_synced_at": "2026-12-15 16:39 (UTC+8)",
       "managed_by": "github_actions",
-      "experimental": false
+      "experimental": true
     },
     {
       "id": "RAN2_LATEST",
@@ -23,13 +23,13 @@
       "wg_name": "RAN2",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "file": "data/RAN2_LATEST.json",
       "source_files": [
         "R2_136_Schedule_v12.docx"
       ],
       "item_count": 57,
-      "last_synced_at": "2026-12-15 16:07 (UTC+8)",
+      "last_synced_at": "2026-12-15 16:39 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": false
     },
