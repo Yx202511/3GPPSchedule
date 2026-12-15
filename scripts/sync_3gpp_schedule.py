@@ -215,6 +215,22 @@ def classify_schedule_bucket(filename: str) -> str:
     return "online"
 
 
+def _infer_meeting_code_from_filename(filename: str, wg_name: str, fallback_code: str) -> str:
+    wg = str(wg_name or "").strip().upper()
+    if not wg:
+        return fallback_code
+    stem = Path(filename).stem
+    # 匹配如 RAN2#137 / RAN2-136 / R2_136 / R2-135bis / TSGR2_137
+    m = re.search(
+        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{re.escape(wg)}|R{re.escape(wg[3:]) if wg.startswith('RAN') and len(wg)>3 else re.escape(wg)}|S{re.escape(wg[2:]) if wg.startswith('SA') and len(wg)>2 else re.escape(wg)})[#_\-\s]?(\d{{2,4}}[a-z]*)(?:[^A-Za-z0-9]|$)",
+        stem,
+        re.IGNORECASE,
+    )
+    if m:
+        return f"{wg}#{m.group(1)}"
+    return fallback_code
+
+
 def discover_candidate_files(
     sess: requests.Session,
     mt_cfg: Dict[str, Any],
@@ -223,10 +239,23 @@ def discover_candidate_files(
     keywords = [k.lower() for k in (mt_cfg.get("keywords") or default_keywords)]
     urls_to_scan: List[str] = []
     detected_code = mt_cfg.get("meeting_code") or ""
+    sub_dirs = mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
 
+    # 1. 优先加入会中实时临时目录（Meetings_3GPP_SYNC/<WG>/ 及其 Agenda/、Inbox/）
+    for live_base in (mt_cfg.get("live_sync_urls") or []):
+        lb = live_base.strip()
+        if not lb:
+            continue
+        if not lb.endswith("/"):
+            lb += "/"
+        for sd in sub_dirs:
+            full_sd = urllib.parse.urljoin(lb, sd)
+            if full_sd not in urls_to_scan:
+                urls_to_scan.append(full_sd)
+
+    # 2. 加入正式归档目录（最新届次 TSG*_xxx 及其 Agenda/、Inbox/）
     if mt_cfg.get("auto_latest"):
         pat = re.compile(mt_cfg.get("folder_pattern") or r"^TSG[A-Z0-9]+_\d+[a-z]*$", re.IGNORECASE)
-        sub_dirs = mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
         for parent_u in (mt_cfg.get("ftp_parent_urls") or []):
             try:
                 dirs = [e for e in list_ftp_links(sess, parent_u) if e["is_dir"] and pat.match(e["name"])]
@@ -238,30 +267,35 @@ def discover_candidate_files(
                 if m_num and mt_cfg.get("wg_name"):
                     detected_code = f"{mt_cfg['wg_name']}#{m_num.group(1)}"
                 for sd in sub_dirs:
-                    urls_to_scan.append(urllib.parse.urljoin(latest_dir["url"], sd))
+                    full_sd = urllib.parse.urljoin(latest_dir["url"], sd)
+                    if full_sd not in urls_to_scan:
+                        urls_to_scan.append(full_sd)
             except Exception as ex:
                 print(f"  [WARN] 探测父目录失败 {parent_u}: {ex}")
     else:
         for u in (mt_cfg.get("remote_urls") or []):
-            urls_to_scan.append(u)
+            if u not in urls_to_scan:
+                urls_to_scan.append(u)
 
     candidates: List[Dict[str, str]] = []
+    seen_urls = set()
     for u in urls_to_scan:
         u_clean = u.strip()
         if not u_clean:
             continue
         low_u = u_clean.lower()
         if any(low_u.endswith(ext) for ext in ALLOWED_EXTS):
-            candidates.append({
-                "name": urllib.parse.unquote(u_clean.split("/")[-1]),
-                "url": u_clean,
-                "date_str": "",
-            })
+            if u_clean not in seen_urls:
+                seen_urls.add(u_clean)
+                candidates.append({
+                    "name": urllib.parse.unquote(u_clean.split("/")[-1]),
+                    "url": u_clean,
+                    "date_str": "",
+                })
             continue
         try:
             entries = list_ftp_links(sess, u_clean)
-        except Exception as ex:
-            print(f"  [WARN] 目录访问失败 {u_clean}: {ex}")
+        except Exception:
             continue
         for e in entries:
             if e["is_dir"]:
@@ -272,9 +306,9 @@ def discover_candidate_files(
             if not nl.endswith(ALLOWED_EXTS):
                 continue
             if any(k in nl for k in keywords):
-                candidates.append(e)
-        if candidates:
-            break
+                if e["url"] not in seen_urls:
+                    seen_urls.add(e["url"])
+                    candidates.append(e)
 
     if not candidates:
         return [], detected_code
@@ -289,10 +323,14 @@ def discover_candidate_files(
         lst = buckets.get(b_name) or []
         if not lst:
             continue
-        lst.sort(key=lambda x: version_rank(x["name"], x.get("date_str", "")), reverse=True)
+        # 综合比较文件修改日期与版本号（vXX / rXX），会中临时目录若版本更新自动胜出
+        lst.sort(key=lambda x: (x.get("date_str", ""), version_rank(x["name"], x.get("date_str", ""))), reverse=True)
         top = dict(lst[0])
         top["bucket"] = b_name
         picked.append(top)
+
+    if picked and mt_cfg.get("wg_name"):
+        detected_code = _infer_meeting_code_from_filename(picked[0]["name"], mt_cfg["wg_name"], detected_code)
     return picked, detected_code
 
 
