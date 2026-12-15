@@ -46,6 +46,22 @@
     }
     .hdr-btn:hover { background: rgba(56, 189, 248, 0.24); color: #fff; }
     .hdr-btn.active { background: #16a34a; border-color: #22c55e; color: #fff; }
+    .hdr-dd-wrap { position: relative; display: inline-flex; }
+    .hdr-dd-menu {
+      position: absolute; top: calc(100% + 6px); right: 0; min-width: 245px;
+      background: #fff; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 9px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22); padding: 8px 10px;
+      display: none; flex-direction: column; gap: 6px; z-index: 260; font-size: 12px;
+    }
+    .hdr-dd-menu.open { display: flex; }
+    .hdr-dd-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; text-align: left; background: transparent; color: #1e293b;
+      border: none; border-radius: 6px; padding: 6px 8px; font-size: 12px;
+      font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .hdr-dd-item:hover { background: #eff6ff; color: #1d4ed8; }
+    .hdr-dd-sep { height: 1px; background: #eef2f6; margin: 2px 0; }
 
     .container { max-width: 1500px; margin: 14px auto; padding: 0 16px 40px; }
     .card {
@@ -173,7 +189,7 @@
     <div class="sh-brand">
       <div class="sh-title-row">
         <span class="sh-title" id="hdrTitle">📅 3GPP Meeting Schedule</span>
-        <select id="wgSelect" class="sh-mt-select" style="max-width:175px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA)">
+        <select id="wgSelect" class="sh-mt-select" style="max-width:165px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA)">
           <option value="ALL">🌐 All WGs</option>
         </select>
         <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
@@ -184,31 +200,37 @@
     </div>
     <div class="sh-head-right">
       <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link to this meeting schedule">🔗 Copy Link</button>
-      <div style="display:inline-flex;align-items:center;gap:4px;">
-        <button type="button" class="hdr-btn active" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Toggle background auto-refresh">📡 Auto: On (Smart)</button>
-        <select id="selRefreshCadence" class="sh-mt-select" style="font-size:11.5px;padding:4px 7px;max-width:165px;" onchange="onRefreshCadenceChange(this.value)" title="Select polling frequency">
-          <option value="smart" selected>Smart (2m Live / 30m Idle)</option>
-          <option value="120000">Every 2 min (Meeting)</option>
-          <option value="900000">Every 15 min</option>
-          <option value="3600000">Every 60 min (Idle)</option>
-        </select>
+      <button type="button" class="hdr-btn active" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Toggle smart auto-refresh (2m in-meeting / 30m idle)">📡 Auto: 30m</button>
+      <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)" title="Fetch latest schedule now">🔄 Refresh</button>
+      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or filtered sessions) to .ics">📅 Export .ics</button>
+      <div class="hdr-dd-wrap" onclick="event.stopPropagation()">
+        <button type="button" class="hdr-btn" onclick="toggleHdrMenu(event)" title="Refresh cadence & personal notes backup">⚙️ More ▾</button>
+        <div class="hdr-dd-menu" id="hdrMoreMenu" onclick="event.stopPropagation()">
+          <div style="font-size:11px;font-weight:700;color:#64748b;padding:2px 4px;">📡 Auto-Refresh Cadence</div>
+          <select id="selRefreshCadence" class="ctrl" style="width:100%;max-width:none;height:28px;font-size:12px;" onchange="onRefreshCadenceChange(this.value)">
+            <option value="smart" selected>Smart (2m Live / 30m Idle)</option>
+            <option value="120000">Every 2 min (In-Meeting)</option>
+            <option value="900000">Every 15 min</option>
+            <option value="3600000">Every 60 min (Idle)</option>
+          </select>
+          <div class="hdr-dd-sep"></div>
+          <div style="font-size:11px;font-weight:700;color:#64748b;padding:2px 4px;">🔒 Local Stars &amp; Notes (Browser-Only)</div>
+          <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); exportMyPrefsJson();"><span>💾 Backup My Notes (.json)</span></button>
+          <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); triggerImportMyPrefs();"><span>📂 Restore Notes from Backup</span></button>
+          <input type="file" id="impPrefsFile" accept=".json" style="display:none;" onchange="importMyPrefsJson(this)" />
+        </div>
       </div>
-      <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)">🔄 Refresh</button>
-      <button type="button" class="hdr-btn" onclick="exportMyPrefsJson()" title="Backup your personal stars & notes to a local JSON file">💾 Backup Notes</button>
-      <button type="button" class="hdr-btn" onclick="triggerImportMyPrefs()" title="Restore your personal stars & notes from a backup JSON file">📂 Restore Notes</button>
-      <input type="file" id="impPrefsFile" accept=".json" style="display:none;" onchange="importMyPrefsJson(this)" />
-      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or all filtered sessions if none starred) to .ics">📅 Export .ics</button>
     </div>
   </header>
 
   <main class="container">
     <div class="card">
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16a34a;border-radius:7px;padding:7px 12px;margin-bottom:10px;font-size:12px;color:#14532d;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <span>🔒 <b>Privacy Isolation:</b> Your <b>★ Starred</b> items and <b>📝 Personal Notes</b> are stored <b>only in your own browser</b> (never uploaded or visible to others).</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:11.5px;color:#0f766e;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:6px;padding:4px 10px;margin-bottom:8px;">
+        <span>🔒 <b>Private to You:</b> Your ★ stars &amp; notes stay strictly in your own browser (invisible to others).</span>
         <span style="display:inline-flex;gap:8px;align-items:center;">
-          <a href="javascript:void(0)" onclick="exportMyPrefsJson()" style="color:#15803d;font-weight:700;text-decoration:none;">💾 Export My Notes (.json)</a>
-          <span style="color:#86efac;">|</span>
-          <a href="javascript:void(0)" onclick="triggerImportMyPrefs()" style="color:#15803d;font-weight:700;text-decoration:none;">📂 Import Backup</a>
+          <a href="javascript:void(0)" onclick="exportMyPrefsJson()" style="color:#0f766e;font-weight:700;text-decoration:none;">💾 Backup (.json)</a>
+          <span style="color:#99f6e4;">·</span>
+          <a href="javascript:void(0)" onclick="triggerImportMyPrefs()" style="color:#0f766e;font-weight:700;text-decoration:none;">📂 Restore</a>
         </span>
       </div>
       <div class="toolbar">
@@ -312,12 +334,24 @@
       const s = String(raw || "").trim().replace(/\s+/g, " ");
       if (!s) return "Main Room";
       if (/^main\s*room$/i.test(s)) return "Main Room";
+      if (/session\s*schedule$/i.test(s)) return "General / Notes";
       const brk = /^brk\s*(\d+)\s*room$/i.exec(s);
       if (brk) return `Brk ${brk[1]} Room`;
       const sl = /^sl\s*(\d+)\s*room$/i.exec(s);
       if (sl) return `SL ${sl[1]} Room`;
       return s;
     }
+
+    function toggleHdrMenu(e) {
+      if (e) e.stopPropagation();
+      const m = document.getElementById("hdrMoreMenu");
+      if (m) m.classList.toggle("open");
+    }
+    function closeHdrMenu() {
+      const m = document.getElementById("hdrMoreMenu");
+      if (m) m.classList.remove("open");
+    }
+    document.addEventListener("click", closeHdrMenu);
 
     function normalizeDayLabel(it) {
       const raw = String((it && (it.day_display || it.day_label)) || "").trim();
@@ -661,33 +695,32 @@
 
       if (STATE.viewMode === "matrix") {
         const dayMap = new Map();
-        const roomsOrder = [];
         for (const entry of list) {
           const dk = normalizeDayLabel(entry.it);
           if (!dayMap.has(dk)) dayMap.set(dk, []);
           dayMap.get(dk).push(entry);
-          const rm = normalizeRoomName(entry.it.room);
-          if (!roomsOrder.includes(rm)) roomsOrder.push(rm);
         }
-        const roomRank = r => (/^Main Room$/i.test(r) ? "0_" : (/^Brk /i.test(r) ? "1_" : "2_")) + r;
-        roomsOrder.sort((a, b) => roomRank(a).localeCompare(roomRank(b), undefined, { numeric: true }));
+        const roomRank = r => (/^Main Room$/i.test(r) ? "0_" : (/^Brk /i.test(r) ? "1_" : (/^General/i.test(r) ? "9_" : "2_"))) + r;
         let html = "";
         for (const [dayKey, dayEntries] of dayMap.entries()) {
           const times = [];
+          const dayRoomsOrder = [];
           const grid = new Map();
           for (const entry of dayEntries) {
             const ts = entry.it.time_slot || "TBD";
             const rm = normalizeRoomName(entry.it.room);
             if (!times.includes(ts)) times.push(ts);
+            if (!dayRoomsOrder.includes(rm)) dayRoomsOrder.push(rm);
             const gk = ts + "|||" + rm;
             if (!grid.has(gk)) grid.set(gk, []);
             grid.get(gk).push(entry);
           }
-          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} sessions · ${roomsOrder.length} rooms</span></div>`;
-          html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">Time Slot</th>${roomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
+          dayRoomsOrder.sort((a, b) => roomRank(a).localeCompare(roomRank(b), undefined, { numeric: true }));
+          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} sessions · ${dayRoomsOrder.length} rooms</span></div>`;
+          html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">Time Slot</th>${dayRoomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
           for (const ts of times) {
             html += `<tr><td style="font-weight:700;color:#334155;white-space:nowrap;background:#fafbfd;">${esc(ts)}</td>`;
-            for (const rm of roomsOrder) {
+            for (const rm of dayRoomsOrder) {
               const cells = grid.get(ts + "|||" + rm) || [];
               if (!cells.length) { html += `<td style="color:#cbd5e1;text-align:center;">-</td>`; continue; }
               html += `<td>` + cells.map(({ it, idx }) => {
