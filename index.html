@@ -407,8 +407,9 @@
       if (m.location) bits.push(`Location: <b>${esc(m.location)}</b>`);
       if (STATE.sourceFiles.length) {
         const srcLinks = STATE.sourceFiles.map((fn, idx) => {
+          const cleanFn = String(fn || "").replace("3GPP Hub 管理员发布", "3GPP Hub");
           const u = STATE.sourceUrls[idx];
-          return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(fn)}</a>` : `<b>${esc(fn)}</b>`;
+          return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(cleanFn)}</a>` : `<b>${esc(cleanFn)}</b>`;
         }).join(" + ");
         bits.push(`Source: ${srcLinks}`);
       }
@@ -580,7 +581,7 @@
                       <button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">📝</button>
                     </div>
                     <div class="topic-txt">${esc(it.topic)}</div>
-                    ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(it.prev_schedule_info)}</span></div>` : ""}
+                    ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(String(it.prev_schedule_info || "").replace(/^原\s*/, "Prev: "))}</span></div>` : ""}
                     ${it.chair_or_lead ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">👤 ${esc(it.chair_or_lead)}</div>` : ""}
                     ${myNote ? `<div class="my-note-txt">📝 ${esc(myNote)}</div>` : ""}
                   </div>
@@ -631,7 +632,7 @@
                     <td>
                       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:2px;">${statusBadgeHtml(it)}</div>
                       <div class="topic-txt">${esc(it.topic)}</div>
-                      ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(it.prev_schedule_info)}</span></div>` : ""}
+                      ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(String(it.prev_schedule_info || "").replace(/^原\s*/, "Prev: "))}</span></div>` : ""}
                     </td>
                     <td style="font-size:12px;color:#475569;">
                       ${docMeta ? `<div>${esc(docMeta)}</div>` : ""}
