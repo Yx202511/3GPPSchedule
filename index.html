@@ -194,12 +194,23 @@
         </select>
       </div>
       <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)">🔄 Refresh</button>
+      <button type="button" class="hdr-btn" onclick="exportMyPrefsJson()" title="Backup your personal stars & notes to a local JSON file">💾 Backup Notes</button>
+      <button type="button" class="hdr-btn" onclick="triggerImportMyPrefs()" title="Restore your personal stars & notes from a backup JSON file">📂 Restore Notes</button>
+      <input type="file" id="impPrefsFile" accept=".json" style="display:none;" onchange="importMyPrefsJson(this)" />
       <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or all filtered sessions if none starred) to .ics">📅 Export .ics</button>
     </div>
   </header>
 
   <main class="container">
     <div class="card">
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16a34a;border-radius:7px;padding:7px 12px;margin-bottom:10px;font-size:12px;color:#14532d;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <span>🔒 <b>Privacy Isolation:</b> Your <b>★ Starred</b> items and <b>📝 Personal Notes</b> are stored <b>only in your own browser</b> (never uploaded or visible to others).</span>
+        <span style="display:inline-flex;gap:8px;align-items:center;">
+          <a href="javascript:void(0)" onclick="exportMyPrefsJson()" style="color:#15803d;font-weight:700;text-decoration:none;">💾 Export My Notes (.json)</a>
+          <span style="color:#86efac;">|</span>
+          <a href="javascript:void(0)" onclick="triggerImportMyPrefs()" style="color:#15803d;font-weight:700;text-decoration:none;">📂 Import Backup</a>
+        </span>
+      </div>
       <div class="toolbar">
         <div class="tb-left">
           <div class="seg-pills">
@@ -227,17 +238,8 @@
       <div id="contentBox"><div class="empty">⏳ Loading meeting schedule...</div></div>
     </div>
 
-    <div style="margin-top:12px;padding:9px 13px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:#334155;">
-      <span>🔒 <b>Private Local Workspace:</b> Your <b>⭐ Starred</b> items and <b>My Notes</b> are stored strictly in <b>your own browser</b> (<code>localStorage</code>) and are never uploaded to GitHub or visible to other users.</span>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="pill-btn" style="height:26px;font-size:11.5px;" onclick="exportMyPrefsJson()" title="Download your local Stars & My Notes as a JSON backup">💾 Backup My Notes</button>
-        <button type="button" class="pill-btn" style="height:26px;font-size:11.5px;" onclick="triggerImportMyPrefsJson()" title="Restore Stars & My Notes from a JSON backup file">📥 Restore Notes</button>
-        <input type="file" id="prefRestoreInput" accept=".json,application/json" style="display:none;" onchange="importMyPrefsJson(this)" />
-      </div>
-    </div>
-
     <div class="footer-note">
-      Public 3GPP meeting schedule synced via GitHub Actions &amp; 3GPP Hub · Per-user browser-isolated notes &amp; stars.
+      Public 3GPP meeting schedule synced via GitHub Actions &amp; 3GPP Hub · Your ⭐ stars and personal notes are stored locally in your own browser only.
     </div>
   </main>
 
@@ -304,6 +306,94 @@
 
     function saveLocalPrefs() {
       try { localStorage.setItem(storageKey(), JSON.stringify(STATE.prefs)); } catch (_) {}
+    }
+
+    function normalizeRoomName(raw) {
+      const s = String(raw || "").trim().replace(/\s+/g, " ");
+      if (!s) return "Main Room";
+      if (/^main\s*room$/i.test(s)) return "Main Room";
+      const brk = /^brk\s*(\d+)\s*room$/i.exec(s);
+      if (brk) return `Brk ${brk[1]} Room`;
+      const sl = /^sl\s*(\d+)\s*room$/i.exec(s);
+      if (sl) return `SL ${sl[1]} Room`;
+      return s;
+    }
+
+    function normalizeDayLabel(it) {
+      const raw = String((it && (it.day_display || it.day_label)) || "").trim();
+      if (/^day\s*1$/i.test(raw)) return "General / Notes (Day 1)";
+      return raw || "Unscheduled";
+    }
+
+    function dayChronoRank(dayStr) {
+      const s = String(dayStr || "").trim();
+      const ymd = /(20\d{2}-\d{2}-\d{2})/.exec(s);
+      const wdMatch = /\b(Mon|Monday|Tue|Tuesday|Wed|Wednesday|Thu|Thursday|Fri|Friday|Sat|Saturday|Sun|Sunday)\b/i.exec(s);
+      const wdMap = { mon: 1, monday: 1, tue: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6, sun: 7, sunday: 7 };
+      const wdRank = wdMatch ? (wdMap[wdMatch[1].toLowerCase()] || 8) : 8;
+      if (ymd) return `1_${ymd[1]}_${wdRank}`;
+      if (wdMatch) return `2_${wdRank}_${s}`;
+      if (/general|day\s*1/i.test(s)) return `9_9_${s}`;
+      return `8_8_${s}`;
+    }
+
+    function timeStartMinutes(slot) {
+      const s = String(slot || "").trim();
+      if (!s || /^tbd$/i.test(s) || s === "-") return 99999;
+      const m = /(\d{1,2}):(\d{2})/.exec(s);
+      if (!m) return 99998;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function exportMyPrefsJson() {
+      const payload = {
+        app: "3GPP Meeting Schedule Personal Backup",
+        exported_at: new Date().toISOString(),
+        meeting_code: (STATE.meeting && STATE.meeting.meeting_code) || STATE.currentMeetingId || "all",
+        storage_key: storageKey(),
+        prefs: STATE.prefs,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const code = ((STATE.meeting && STATE.meeting.meeting_code) || "3GPP").replace(/[^\w\-]+/g, "_");
+      a.href = url;
+      a.download = `${code}_MyStarsAndNotes.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("💾 Exported personal stars & notes backup (.json)");
+    }
+
+    function triggerImportMyPrefs() {
+      const inp = document.getElementById("impPrefsFile");
+      if (inp) { inp.value = ""; inp.click(); }
+    }
+
+    function importMyPrefsJson(inp) {
+      const f = inp && inp.files && inp.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const obj = JSON.parse(String(ev.target.result || "{}"));
+          const p = (obj && obj.prefs && typeof obj.prefs === "object") ? obj.prefs : obj;
+          if (!p || (typeof p.stars !== "object" && typeof p.notes !== "object")) {
+            throw new Error("Invalid backup format");
+          }
+          STATE.prefs = {
+            stars: Object.assign({}, STATE.prefs.stars, p.stars || {}),
+            notes: Object.assign({}, STATE.prefs.notes, p.notes || {}),
+          };
+          saveLocalPrefs();
+          renderAll();
+          showToast("✅ Personal stars & notes restored!");
+        } catch (err) {
+          alert("❌ Failed to restore backup: " + err.message);
+        }
+      };
+      reader.readAsText(f, "utf-8");
     }
 
     function isStarred(it) { return Boolean(STATE.prefs.stars[itemFingerprint(it)]); }
@@ -398,59 +488,15 @@
       return false;
     }
 
-    const WEEKDAY_RANK = {
-      mon: 1, monday: 1,
-      tue: 2, tues: 2, tuesday: 2,
-      wed: 3, weds: 3, wednesday: 3,
-      thu: 4, thur: 4, thurs: 4, thursday: 4,
-      fri: 5, friday: 5,
-      sat: 6, saturday: 6,
-      sun: 7, sunday: 7,
-    };
-
-    function daySortKey(labelStr) {
-      const s = String(labelStr || "").trim();
-      const dtMatch = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(s);
-      if (dtMatch) return [0, dtMatch[1], s.toLowerCase()];
-      const low = s.toLowerCase();
-      for (const [k, rank] of Object.entries(WEEKDAY_RANK)) {
-        if (new RegExp(`\b${k}\b`, "i").test(low)) return [1, String(rank).padStart(2, "0"), low];
-      }
-      const dayNum = /^day\s*(\d+)/i.exec(s);
-      if (dayNum) return [2, String(parseInt(dayNum[1], 10)).padStart(3, "0"), low];
-      return [9, "999", low];
-    }
-
-    function compareDayLabels(a, b) {
-      const ka = daySortKey(a), kb = daySortKey(b);
-      if (ka[0] !== kb[0]) return ka[0] - kb[0];
-      if (ka[1] !== kb[1]) return ka[1].localeCompare(kb[1], undefined, { numeric: true });
-      return ka[2].localeCompare(kb[2]);
-    }
-
-    function canonicalRoomName(rawRoom) {
-      const s = String(rawRoom || "").trim();
-      if (!s) return "Main Room";
-      if (s.toLowerCase() === "main room") return "Main Room";
-      return s;
-    }
-
     function populateFacets() {
-      const daySet = new Set();
-      const roomMap = new Map(); // lower -> canonical display name
+      const days = [], rooms = [];
       for (const it of STATE.items) {
-        const d = it.day_display || it.day_label || "";
-        if (d) daySet.add(d);
-        const rawR = String(it.room || "").trim();
-        if (rawR) {
-          const canon = canonicalRoomName(rawR);
-          const k = canon.toLowerCase();
-          if (!roomMap.has(k)) roomMap.set(k, canon);
-        }
+        const d = normalizeDayLabel(it);
+        const r = normalizeRoomName(it.room);
+        if (d && !days.includes(d)) days.push(d);
+        if (r && !rooms.includes(r)) rooms.push(r);
       }
-      const days = Array.from(daySet).sort(compareDayLabels);
-      const rooms = Array.from(roomMap.values()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
+      days.sort((a, b) => dayChronoRank(a).localeCompare(dayChronoRank(b)));
       const shortOpt = (s, n = 28) => s.length > n ? s.slice(0, n) + "…" : s;
       const fDay = document.getElementById("fDay");
       const oldDay = fDay.value;
@@ -534,16 +580,25 @@
       return STATE.items
         .map((it, idx) => ({ it, idx }))
         .filter(({ it }) => {
-          if (day && (it.day_display || it.day_label || "") !== day) return false;
-          if (room && canonicalRoomName(it.room || "").toLowerCase() !== room.toLowerCase()) return false;
+          if (day && normalizeDayLabel(it) !== day) return false;
+          if (room && normalizeRoomName(it.room) !== room) return false;
           if (stype && (it.session_type || "Online") !== stype) return false;
           if (STATE.onlyStarred && !isStarred(it)) return false;
           if (STATE.onlyChanged && !isItemChanged(it)) return false;
           if (q) {
-            const hay = `${it.day_display||""} ${it.time_slot||""} ${it.room||""} ${it.agenda_item||""} ${it.topic||""} ${it.chair_or_lead||""} ${it.notes||""} ${getMyNote(it)}`.toLowerCase();
+            const hay = `${normalizeDayLabel(it)} ${it.time_slot||""} ${normalizeRoomName(it.room)} ${it.agenda_item||""} ${it.topic||""} ${it.chair_or_lead||""} ${it.notes||""} ${getMyNote(it)}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
+        })
+        .sort((a, b) => {
+          const da = dayChronoRank(normalizeDayLabel(a.it));
+          const db = dayChronoRank(normalizeDayLabel(b.it));
+          if (da !== db) return da.localeCompare(db);
+          const ta = timeStartMinutes(a.it.time_slot);
+          const tb = timeStartMinutes(b.it.time_slot);
+          if (ta !== tb) return ta - tb;
+          return a.idx - b.idx;
         });
     }
 
@@ -605,24 +660,24 @@
       }
 
       if (STATE.viewMode === "matrix") {
-        const rawDayMap = new Map();
+        const dayMap = new Map();
         const roomsOrder = [];
         for (const entry of list) {
-          const dk = entry.it.day_display || entry.it.day_label || "Unscheduled";
-          if (!rawDayMap.has(dk)) rawDayMap.set(dk, []);
-          rawDayMap.get(dk).push(entry);
-          const rm = entry.it.room || "Main Room";
+          const dk = normalizeDayLabel(entry.it);
+          if (!dayMap.has(dk)) dayMap.set(dk, []);
+          dayMap.get(dk).push(entry);
+          const rm = normalizeRoomName(entry.it.room);
           if (!roomsOrder.includes(rm)) roomsOrder.push(rm);
         }
+        const roomRank = r => (/^Main Room$/i.test(r) ? "0_" : (/^Brk /i.test(r) ? "1_" : "2_")) + r;
+        roomsOrder.sort((a, b) => roomRank(a).localeCompare(roomRank(b), undefined, { numeric: true }));
         let html = "";
-        const sortedDayKeys = Array.from(rawDayMap.keys()).sort(compareDayLabels);
-        for (const dayKey of sortedDayKeys) {
-          const dayEntries = rawDayMap.get(dayKey) || [];
+        for (const [dayKey, dayEntries] of dayMap.entries()) {
           const times = [];
           const grid = new Map();
           for (const entry of dayEntries) {
             const ts = entry.it.time_slot || "TBD";
-            const rm = entry.it.room || "Main Room";
+            const rm = normalizeRoomName(entry.it.room);
             if (!times.includes(ts)) times.push(ts);
             const gk = ts + "|||" + rm;
             if (!grid.has(gk)) grid.set(gk, []);
@@ -696,10 +751,10 @@
                 return `
                   <tr class="${rCls}">
                     <td style="text-align:center;"><button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})">★</button></td>
-                    <td><b>${esc(it.day_display || it.day_label || "-")}</b>${isConf ? '<br/><span class="badge b-red" style="margin-top:3px;">⚠️ Conflict</span>' : ''}</td>
+                    <td><b>${esc(normalizeDayLabel(it))}</b>${isConf ? '<br/><span class="badge b-red" style="margin-top:3px;">⚠️ Conflict</span>' : ''}</td>
                     <td style="white-space:nowrap;font-weight:700;color:#1d4ed8;">${esc(it.time_slot || "-")}</td>
                     <td>
-                      <span class="badge b-gray badge-click" onclick="quickSelectFilter('fRoom','${esc(it.room || "").replace(/'/g,"\\'")}')">🏛️ ${esc(it.room || "-")}</span>
+                      <span class="badge b-gray badge-click" onclick="quickSelectFilter('fRoom','${esc(normalizeRoomName(it.room)).replace(/'/g,"\\'")}')">🏛️ ${esc(normalizeRoomName(it.room))}</span>
                       <div style="margin-top:4px;"><span class="badge ${isOff?'b-amber':'b-green'} badge-click" onclick="quickSelectFilter('fType','${isOff?'Offline':'Online'}')">${isOff?'🟠 Offline':'🟢 Online'}</span></div>
                     </td>
                     <td>${it.agenda_item ? `<span class="badge b-blue">AI ${esc(it.agenda_item)}</span>` : '<span style="color:#94a3b8;">-</span>'}</td>
@@ -720,57 +775,6 @@
           </table>
         </div>
       `;
-    }
-
-    function exportMyPrefsJson() {
-      const starCnt = Object.keys(STATE.prefs.stars || {}).length;
-      const noteCnt = Object.keys(STATE.prefs.notes || {}).length;
-      if (!starCnt && !noteCnt) return showToast("ℹ️ No local stars or notes to back up yet");
-      const code = (STATE.meeting && STATE.meeting.meeting_code) || STATE.currentMeetingId || "3GPP";
-      const payload = {
-        app: "3GPP-Schedule-Pages-Personal-Prefs",
-        version: 1,
-        meeting_code: code,
-        exported_at: new Date().toISOString(),
-        prefs: STATE.prefs,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${code.replace(/[^\w\-]+/g, "_")}_MyNotes_Backup.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`💾 Backed up ${starCnt} stars & ${noteCnt} notes`);
-    }
-
-    function triggerImportMyPrefsJson() {
-      const inp = document.getElementById("prefRestoreInput");
-      if (inp) { inp.value = ""; inp.click(); }
-    }
-
-    function importMyPrefsJson(inputEl) {
-      const f = inputEl && inputEl.files && inputEl.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const obj = JSON.parse(String(ev.target.result || "{}"));
-          const p = (obj && obj.prefs && typeof obj.prefs === "object") ? obj.prefs : obj;
-          const incStars = (p && typeof p.stars === "object" && p.stars) ? p.stars : {};
-          const incNotes = (p && typeof p.notes === "object" && p.notes) ? p.notes : {};
-          STATE.prefs.stars = Object.assign({}, STATE.prefs.stars, incStars);
-          STATE.prefs.notes = Object.assign({}, STATE.prefs.notes, incNotes);
-          saveLocalPrefs();
-          renderAll();
-          showToast(`📥 Restored ${Object.keys(incStars).length} stars & ${Object.keys(incNotes).length} notes`);
-        } catch (err) {
-          showToast("❌ Invalid backup JSON file");
-        }
-      };
-      reader.readAsText(f, "utf-8");
     }
 
     function exportMyIcs() {
