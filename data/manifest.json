@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15 10:07 (UTC+8)",
+  "updated_at": "2026-12-15 14:29 (UTC+8)",
   "meetings": [
     {
       "id": "RAN2_137",
@@ -14,7 +14,8 @@
       ],
       "item_count": 57,
       "last_synced_at": "2026-12-14 17:10 (UTC+8)",
-      "managed_by": "hub_push"
+      "managed_by": "hub_push",
+      "experimental": false
     },
     {
       "id": "RAN2_136",
@@ -30,7 +31,8 @@
       "item_count": 60,
       "last_synced_at": "2026-12-15 10:07 (UTC+8)",
       "managed_by": "hub_push",
-      "is_experimental": true
+      "is_experimental": true,
+      "experimental": false
     }
   ]
 }
