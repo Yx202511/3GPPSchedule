@@ -874,6 +874,29 @@ def sync_one_meeting(
     }
 
 
+def _apply_auto_experimental(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """若会议结束日期已过当前日期，自动将该场会议及其 JSON 标记为 experimental=True"""
+    today_ymd = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+    end_d = str(entry.get("end_date") or "").strip()
+    is_exp = bool(entry.get("experimental", False))
+    if re.match(r"^20\d{2}-\d{2}-\d{2}$", end_d) and end_d < today_ymd:
+        is_exp = True
+    entry["experimental"] = is_exp
+    rel_f = entry.get("file", "")
+    if is_exp and rel_f and (ROOT_DIR / rel_f).is_file():
+        try:
+            fp = ROOT_DIR / rel_f
+            doc = json.loads(fp.read_text(encoding="utf-8"))
+            if not doc.get("experimental") or not (doc.get("meeting") or {}).get("experimental"):
+                doc["experimental"] = True
+                if isinstance(doc.get("meeting"), dict):
+                    doc["meeting"]["experimental"] = True
+                fp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+    return entry
+
+
 def update_manifest(synced_entries: List[Dict[str, Any]]) -> None:
     existing_other: List[Dict[str, Any]] = []
     synced_ids = {e["id"] for e in synced_entries}
@@ -886,7 +909,7 @@ def update_manifest(synced_entries: List[Dict[str, Any]]) -> None:
         except Exception:
             pass
 
-    all_entries = synced_entries + existing_other
+    all_entries = [_apply_auto_experimental(e) for e in (synced_entries + existing_other)]
     all_entries.sort(key=lambda x: (x.get("start_date") or "0000-00-00", x.get("meeting_code") or ""), reverse=True)
 
     manifest = {"updated_at": now_bj_str(), "meetings": all_entries}
@@ -943,8 +966,7 @@ def main() -> int:
         except Exception as ex:
             print(f"  [ERROR] {mt.get('id')} 同步异常: {ex}")
 
-    if synced:
-        update_manifest(synced)
+    update_manifest(synced)
     return 0
 
 

@@ -10,7 +10,7 @@
       --text: #1e293b; --muted: #64748b; --green: #15803d; --amber: #b45309; --red: #b91c1c;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg); color: var(--text); }
 
     header.share-header {
       background: #0f172a; color: #fff; padding: 11px 20px;
@@ -23,14 +23,16 @@
     .sh-mt-select {
       background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(148,163,184,0.4);
       border-radius: 6px; padding: 4px 10px; font-size: 13px; font-weight: 700;
-      font-family: inherit; cursor: pointer; max-width: 260px;
+      font-family: inherit; cursor: pointer; max-width: 280px;
     }
     .sh-mt-select option { background: #0f172a; color: #fff; }
-    .sh-pill.exp { background: rgba(245, 158, 11, 0.22); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
     .sh-pill {
       display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
       border-radius: 999px; font-size: 11px; font-weight: 700;
       background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .sh-pill.exp {
+      background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: rgba(251, 191, 36, 0.55);
     }
     .sh-meta { font-size: 12px; color: #cbd5e1; display: flex; gap: 8px 14px; flex-wrap: wrap; }
     .sh-meta a { color: #7dd3fc; text-decoration: none; }
@@ -87,6 +89,7 @@
     }
     .banner.conflict { background: #fef2f2; border: 1px solid #fca5a5; border-left: 4px solid #dc2626; color: #991b1b; }
     .banner.change { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; color: #92400e; }
+    .banner.experimental { background: #fffbeb; border: 1px solid #f59e0b; border-left: 4px solid #d97706; color: #92400e; }
 
     .badge { display: inline-block; padding: 1.5px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: normal; word-break: break-word; line-height: 1.35; }
     .b-blue { background: #dbeafe; color: #1d4ed8; }
@@ -170,16 +173,17 @@
     <div class="sh-brand">
       <div class="sh-title-row">
         <span class="sh-title" id="hdrTitle">📅 3GPP Meeting Schedule</span>
-        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Switch 3GPP meeting"></select>
-        <span class="sh-pill" id="hdrModePill">☁️ GitHub Actions Auto-Sync</span>
+        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Switch synced 3GPP meetings"></select>
+        <span class="sh-pill" id="hdrModePill">☁️ Auto-Synced</span>
+        <span class="sh-pill exp" id="hdrExpPill" style="display:none;">🧪 Experimental</span>
       </div>
       <div class="sh-meta" id="hdrMeta">Loading meeting schedule manifest...</div>
     </div>
     <div class="sh-head-right">
-      <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link for this meeting">🔗 Copy Link</button>
-      <button type="button" class="hdr-btn" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Auto-refresh schedule JSON every 2 minutes">📡 Auto-Refresh: Off</button>
+      <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link to this meeting schedule">🔗 Copy Link</button>
+      <button type="button" class="hdr-btn" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Poll latest schedule JSON every 2 minutes">📡 Auto-Refresh: Off</button>
       <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)">🔄 Refresh</button>
-      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions first, or filtered sessions if none starred">📅 Export .ics</button>
+      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or all filtered sessions if none starred) to .ics">📅 Export .ics</button>
     </div>
   </header>
 
@@ -189,10 +193,10 @@
         <div class="tb-left">
           <div class="seg-pills">
             <button type="button" class="seg-pill active" id="btnModeList" onclick="setViewMode('list')">📋 List</button>
-            <button type="button" class="seg-pill" id="btnModeMatrix" onclick="setViewMode('matrix')">🗓️ Matrix</button>
+            <button type="button" class="seg-pill" id="btnModeMatrix" onclick="setViewMode('matrix')">🗓️ Room Matrix</button>
           </div>
           <input type="text" id="fQuery" class="ctrl" style="flex:1;min-width:160px;max-width:280px;" placeholder="🔍 Search topic / AI / room / chair / my note..." oninput="renderAll()" />
-          <select id="fDay" class="ctrl" onchange="renderAll()"><option value="">All Dates</option></select>
+          <select id="fDay" class="ctrl" onchange="renderAll()"><option value="">All Days</option></select>
           <select id="fRoom" class="ctrl" onchange="renderAll()"><option value="">All Rooms</option></select>
           <select id="fType" class="ctrl" onchange="renderAll()">
             <option value="">Online + Offline</option>
@@ -200,11 +204,11 @@
             <option value="Offline">🟠 Offline Only</option>
           </select>
           <button type="button" class="pill-btn" id="btnOnlyStar" onclick="toggleOnlyStarred()">⭐ Starred (<span id="starCnt">0</span>)</button>
-          <button type="button" class="pill-btn" id="btnOnlyChanged" onclick="toggleOnlyChanged()" style="display:none;">🔄 Changes (<span id="chgCnt">0</span>)</button>
+          <button type="button" class="pill-btn" id="btnOnlyChanged" onclick="toggleOnlyChanged()" style="display:none;">🔄 Changed (<span id="chgCnt">0</span>)</button>
           <button type="button" class="pill-btn" id="btnReset" style="display:none;color:#b45309;border-color:#fcd34d;background:#fffbeb;" onclick="resetFilters()">✕ Reset</button>
         </div>
         <div class="tb-right">
-      document.getElementById("matchHint").textContent = `Showing ${list.length} of ${STATE.items.length} sessions`;
+          <span id="matchHint" style="font-size:12px;color:#64748b;font-weight:700;"></span>
         </div>
       </div>
 
@@ -213,7 +217,7 @@
     </div>
 
     <div class="footer-note">
-      Published via GitHub Actions from 3GPP FTP (public schedule only) · Your ⭐ stars and personal notes are stored locally in your browser only.
+      Public 3GPP meeting schedule synced via GitHub Actions &amp; 3GPP Hub · Your ⭐ stars and personal notes are stored locally in your own browser only.
     </div>
   </main>
 
@@ -224,6 +228,7 @@
       manifest: [],
       currentMeetingId: "",
       meeting: {},
+      experimental: false,
       sourceFiles: [],
       sourceUrls: [],
       items: [],
@@ -287,10 +292,10 @@
       const fp = itemFingerprint(it);
       if (STATE.prefs.stars[fp]) {
         delete STATE.prefs.stars[fp];
-      showToast("Unstarred");
+        showToast("Removed from Starred");
       } else {
         STATE.prefs.stars[fp] = 1;
-      showToast("⭐ Added to Starred (saved locally in browser)");
+        showToast("⭐ Added to Starred (saved locally in your browser)");
       }
       saveLocalPrefs();
       renderAll();
@@ -301,14 +306,14 @@
       if (!it) return;
       const fp = itemFingerprint(it);
       const cur = STATE.prefs.notes[fp] || "";
-      const next = prompt(`Edit personal note for "${(it.topic || it.agenda_item || "").split(/\r?\n/)[0].slice(0, 42)}" (saved locally, leave blank to clear):`, cur);
+      const next = prompt(`Personal note for "${(it.topic || it.agenda_item || "").split("\n")[0].slice(0, 42)}" (stored locally in browser; leave blank to clear):`, cur);
       if (next === null) return;
       const trimmed = next.trim();
       if (trimmed) STATE.prefs.notes[fp] = trimmed;
       else delete STATE.prefs.notes[fp];
       saveLocalPrefs();
       renderAll();
-      showToast(trimmed ? "📝 Note saved" : "Note cleared");
+      showToast(trimmed ? "📝 Personal note saved" : "Personal note cleared");
     }
 
     function parseTimeRangeMinutes(slot) {
@@ -345,6 +350,17 @@
       return conflictIdx;
     }
 
+    function isMeetingExperimental(mObj, entryObj) {
+      if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental) || STATE.experimental)) return true;
+      const endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
+        const now = new Date();
+        const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        if (endStr < todayYmd) return true;
+      }
+      return false;
+    }
+
     function populateFacets() {
       const days = [], rooms = [];
       for (const it of STATE.items) {
@@ -353,33 +369,27 @@
         if (d && !days.includes(d)) days.push(d);
         if (r && !rooms.includes(r)) rooms.push(r);
       }
+      const shortOpt = (s, n = 28) => s.length > n ? s.slice(0, n) + "…" : s;
       const fDay = document.getElementById("fDay");
       const oldDay = fDay.value;
-      const shortOpt = (s, n = 28) => s.length > n ? s.slice(0, n) + "…" : s;
-<<<<<<< HEAD
-      fDay.innerHTML = `<option value="">全部日期 (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
-=======
-      fDay.innerHTML = `<option value="">All Dates (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
->>>>>>> 406f9a0 (ui: full English index.html with Experimental badge)
+      fDay.innerHTML = `<option value="">All Days (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
       if (days.includes(oldDay)) fDay.value = oldDay;
 
       const fRoom = document.getElementById("fRoom");
       const oldRoom = fRoom.value;
-<<<<<<< HEAD
-      fRoom.innerHTML = `<option value="">全部会场 (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}" title="${esc(r)}">${esc(shortOpt(r, 26))}</option>`).join("");
-=======
       fRoom.innerHTML = `<option value="">All Rooms (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}" title="${esc(r)}">${esc(shortOpt(r, 26))}</option>`).join("");
->>>>>>> 406f9a0 (ui: full English index.html with Experimental badge)
       if (rooms.includes(oldRoom)) fRoom.value = oldRoom;
     }
 
     function renderHeader() {
       const m = STATE.meeting || {};
       const code = m.meeting_code || STATE.currentMeetingId || "3GPP Schedule";
-      document.title = `${code} — 3GPP Meeting Schedule`;
-      const expFlag = Boolean((STATE.meeting && STATE.meeting.is_experimental) || (STATE.manifest.find(x => x.id === STATE.currentMeetingId) || {}).is_experimental);
-      const expBadge = expFlag ? ' <span class="sh-pill exp" title="Experimental / Archived meeting schedule">🧪 Experimental</span>' : '';
-      document.getElementById("hdrTitle").innerHTML = "📅 3GPP Meeting Schedule" + expBadge;
+      const isExp = Boolean(STATE.experimental);
+      document.title = `${isExp ? "[Experimental] " : ""}${code} — 3GPP Meeting Schedule`;
+      document.getElementById("hdrTitle").textContent = "📅 3GPP Meeting Schedule";
+
+      const expPill = document.getElementById("hdrExpPill");
+      if (expPill) expPill.style.display = isExp ? "inline-flex" : "none";
 
       const bits = [];
       if (m.wg_name) bits.push(`WG: <b>${esc(m.wg_name)}</b>`);
@@ -390,10 +400,10 @@
           const u = STATE.sourceUrls[idx];
           return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(fn)}</a>` : `<b>${esc(fn)}</b>`;
         }).join(" + ");
-      bits.push(`Source: ${srcLinks}`);
+        bits.push(`Source: ${srcLinks}`);
       }
       if (STATE.lastSyncedAt) bits.push(`Updated: <b>${esc(STATE.lastSyncedAt)}</b>`);
-      document.getElementById("hdrMeta").innerHTML = bits.join(" &nbsp;|&nbsp; ") || "3GPP Public Meeting Schedule";
+      document.getElementById("hdrMeta").innerHTML = bits.join(" &nbsp;|&nbsp; ") || "Public 3GPP Meeting Schedule";
     }
 
     function setViewMode(mode) {
@@ -420,13 +430,13 @@
     }
 
     function isItemChanged(it) {
-      if (it.status === "Delayed") out.push('<span class="badge b-purple">🟣 Delayed</span>');
+      return Boolean(it.change_flag || it.status === "Changed" || it.status === "Cancelled" || it.status === "Delayed");
     }
 
     function statusBadgeHtml(it) {
       const out = [];
       if (it.change_flag === "NEW") out.push('<span class="badge b-green">🆕 New</span>');
-      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
+      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Updated</span>');
       else if (it.change_flag === "CANCELLED" || it.status === "Cancelled") out.push('<span class="badge b-red">❌ Cancelled</span>');
       if (it.status === "Delayed") out.push('<span class="badge b-purple">🟣 Delayed</span>');
       else if (it.status === "Done") out.push('<span class="badge b-gray">✅ Done</span>');
@@ -477,22 +487,29 @@
       document.getElementById("btnReset").style.display = hasF ? "inline-flex" : "none";
 
       const list = getFilteredIndexedItems();
-      document.getElementById("matchHint").textContent = `Showing ${list.length} of ${STATE.items.length} sessions`;
+      document.getElementById("matchHint").textContent = `Showing ${list.length} / ${STATE.items.length} sessions`;
 
       const banners = [];
-      if (conflicts.size > 0) {
+      if (STATE.experimental) {
         banners.push(
-          `<div class="banner conflict">` +
-            `<span>⚠️ <b>Starred Schedule Conflict:</b> <b>${conflicts.size}</b> of your starred sessions overlap on the same day and time (highlighted in red).</span>` +
-            `<button type="button" class="pill-btn" style="height:26px;border-color:#fca5a5;color:#b91c1c;" onclick="STATE.onlyStarred=true;renderAll();">Starred Only</button>` +
+          `<div class="banner experimental">` +
+            `<span>🧪 <b>Experimental / Archived Schedule:</b> This meeting schedule is marked as experimental or has already concluded and is kept for reference only.</span>` +
           `</div>`
         );
       }
-      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
+      if (conflicts.size > 0) {
+        banners.push(
+          `<div class="banner conflict">` +
+            `<span>⚠️ <b>Schedule Conflict Alert:</b> <b>${conflicts.size}</b> of your starred sessions overlap in time (highlighted in red).</span>` +
+            `<button type="button" class="pill-btn" style="height:26px;border-color:#fca5a5;color:#b91c1c;" onclick="STATE.onlyStarred=true;renderAll();">Show Starred Only</button>` +
+          `</div>`
+        );
+      }
+      const starredChanged = STATE.items.filter(it => isStarred(it) && (it.change_flag === "UPDATED" || it.change_flag === "CANCELLED" || it.status === "Changed" || it.status === "Cancelled"));
       if (starredChanged.length > 0) {
         banners.push(
           `<div class="banner change">` +
-            `<span>🔔 <b>${starredChanged.length} starred session(s) changed or cancelled:</b> ${starredChanged.slice(0, 3).map(x => esc((x.agenda_item ? "AI " + x.agenda_item + " " : "") + (x.topic || "").split(/\r?\n/)[0].slice(0, 28))).join("; ")}</span>` +
+            `<span>🔔 <b>${starredChanged.length} of your starred sessions were updated or cancelled:</b> ${starredChanged.slice(0, 3).map(x => esc((x.agenda_item ? "AI " + x.agenda_item + " " : "") + (x.topic || "").split("\n")[0].slice(0, 28))).join("; ")}</span>` +
           `</div>`
         );
       }
@@ -500,7 +517,7 @@
 
       const box = document.getElementById("contentBox");
       if (!list.length) {
-        box.innerHTML = `<div class="empty">${STATE.items.length ? "No matching sessions under current filters. Click ✕ Reset to view all." : "No schedule data synced for this meeting yet."}</div>`;
+        box.innerHTML = `<div class="empty">${STATE.items.length ? "No matching sessions under current filters. Click \"✕ Reset\" to view all." : "No schedule items synced for this meeting yet."}</div>`;
         return;
       }
 
@@ -508,7 +525,7 @@
         const dayMap = new Map();
         const roomsOrder = [];
         for (const entry of list) {
-          const dk = entry.it.day_display || entry.it.day_label || "Unspecified Date";
+          const dk = entry.it.day_display || entry.it.day_label || "Unscheduled";
           if (!dayMap.has(dk)) dayMap.set(dk, []);
           dayMap.get(dk).push(entry);
           const rm = entry.it.room || "Main Room";
@@ -526,7 +543,7 @@
             if (!grid.has(gk)) grid.set(gk, []);
             grid.get(gk).push(entry);
           }
-          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} session(s) · ${roomsOrder.length} room(s)</span></div>`;
+          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} sessions · ${roomsOrder.length} rooms</span></div>`;
           html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">Time Slot</th>${roomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
           for (const ts of times) {
             html += `<tr><td style="font-weight:700;color:#334155;white-space:nowrap;background:#fafbfd;">${esc(ts)}</td>`;
@@ -536,7 +553,7 @@
               html += `<td>` + cells.map(({ it, idx }) => {
                 const isOff = it.session_type === "Offline";
                 const isCan = it.status === "Cancelled";
-      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
+                const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
                 const isConf = conflicts.has(idx);
                 const cls = ["mx-card", isOff ? "offline" : "", isCan ? "cancelled" : (isChg ? "changed" : ""), isConf ? "conflict" : ""].filter(Boolean).join(" ");
                 const myNote = getMyNote(it);
@@ -544,13 +561,13 @@
                   <div class="${cls}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;flex-wrap:wrap;">
                       <span style="display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;">
-                      <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="Star session">★</button>
+                        <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="Star session">★</button>
                         <span class="badge ${isOff?'b-amber':'b-green'}">${isOff?'Offline':'Online'}</span>
                         ${statusBadgeHtml(it)}
                         ${isConf ? '<span class="badge b-red">⚠️ Conflict</span>' : ''}
                         ${it.agenda_item ? `<span class="badge b-blue">AI ${esc(it.agenda_item)}</span>` : ''}
                       </span>
-                      <div style="margin-top:4px;"><button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">${myNote ? "✏️ Edit Note" : "📝 Add Note"}</button></div>
+                      <button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">📝</button>
                     </div>
                     <div class="topic-txt">${esc(it.topic)}</div>
                     ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(it.prev_schedule_info)}</span></div>` : ""}
@@ -573,37 +590,27 @@
           <table class="sch-list-tbl">
             <thead>
               <tr>
-<<<<<<< HEAD
-                <th style="width:36px;text-align:center;" title="标星关注（仅保存在您的浏览器）">★</th>
-                <th style="width:118px;">日期 / 星期</th>
-                <th style="width:102px;">时间段</th>
-                <th style="width:148px;">会场 / 类型</th>
-                <th style="width:118px;">Agenda</th>
-                <th>讨论课题与变动提示</th>
-                <th style="width:168px;">主持 / 个人备注</th>
-=======
-                <th style="width:36px;text-align:center;" title="Star session (saved locally in browser)">★</th>
+                <th style="width:36px;text-align:center;" title="Star session (stored locally in your browser)">★</th>
                 <th style="width:118px;">Date / Day</th>
                 <th style="width:102px;">Time Slot</th>
                 <th style="width:148px;">Room / Type</th>
                 <th style="width:118px;">Agenda</th>
-                <th>Topic &amp; Change Notes</th>
+                <th>Topic &amp; Change Tracking</th>
                 <th style="width:168px;">Chair / My Note</th>
->>>>>>> 406f9a0 (ui: full English index.html with Experimental badge)
               </tr>
             </thead>
             <tbody>
               ${list.map(({ it, idx }) => {
                 const isOff = it.session_type === "Offline";
                 const isCan = it.status === "Cancelled";
-      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Changed</span>');
+                const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
                 const isConf = conflicts.has(idx);
-      else if (it.status === "Done") out.push('<span class="badge b-gray">✅ Done</span>');
+                const rCls = [isConf ? "is-conflict" : "", isCan ? "is-cancelled" : (it.status === "Done" ? "is-done" : (isChg ? "is-changed" : ""))].filter(Boolean).join(" ");
                 const myNote = getMyNote(it);
                 const docMeta = [it.chair_or_lead ? `👤 ${it.chair_or_lead}` : "", it.notes || ""].filter(Boolean).join(" · ");
                 return `
                   <tr class="${rCls}">
-                      <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="Star session">★</button>
+                    <td style="text-align:center;"><button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})">★</button></td>
                     <td><b>${esc(it.day_display || it.day_label || "-")}</b>${isConf ? '<br/><span class="badge b-red" style="margin-top:3px;">⚠️ Conflict</span>' : ''}</td>
                     <td style="white-space:nowrap;font-weight:700;color:#1d4ed8;">${esc(it.time_slot || "-")}</td>
                     <td>
@@ -632,12 +639,12 @@
 
     function exportMyIcs() {
       const active = STATE.items.filter(x => x.status !== "Cancelled");
-      if (!active.length) return showToast("⚠️ No active sessions to export");
+      if (!active.length) return showToast("⚠️ No active schedule items to export");
       const starred = active.filter(x => isStarred(x));
       const targets = starred.length ? starred : getFilteredIndexedItems().map(x => x.it).filter(x => x.status !== "Cancelled");
       const escIcs = s => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
       const code = (STATE.meeting && STATE.meeting.meeting_code) || "3GPP";
-      const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//3GPP Schedule Pages//CN", "CALSCALE:GREGORIAN"];
+      const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//3GPP Schedule Pages//EN", "CALSCALE:GREGORIAN"];
       let count = 0;
       for (let i = 0; i < targets.length; i++) {
         const it = targets[i];
@@ -661,7 +668,7 @@
         count += 1;
       }
       lines.push("END:VCALENDAR");
-      if (!count) return showToast("⚠️ Missing YYYY-MM-DD dates; set start_date in config/meetings.json");
+      if (!count) return showToast("⚠️ Missing YYYY-MM-DD dates; please set start_date in config/meetings.json");
       const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -679,7 +686,7 @@
       if (STATE.currentMeetingId) u.searchParams.set("meeting", STATE.currentMeetingId);
       const urlStr = u.toString();
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(urlStr).then(() => showToast("🔗 Direct meeting link copied")).catch(() => prompt("Copy link:", urlStr));
+        navigator.clipboard.writeText(urlStr).then(() => showToast("🔗 Copied direct link to clipboard")).catch(() => prompt("Copy link:", urlStr));
       } else {
         prompt("Copy link:", urlStr);
       }
@@ -693,7 +700,7 @@
         btn.classList.add("active");
         btn.textContent = "📡 Auto-Refresh: On (2m)";
         STATE.refreshTimer = setInterval(() => refreshCurrentMeeting(false), 120000);
-        showToast("📡 Auto-refresh enabled (every 2 min)");
+        showToast("📡 Auto-refresh enabled (every 2 minutes)");
       } else {
         btn.classList.remove("active");
         btn.textContent = "📡 Auto-Refresh: Off";
@@ -704,7 +711,7 @@
     async function loadMeetingById(mtId, manualNotify = false) {
       const entry = STATE.manifest.find(x => x.id === mtId) || STATE.manifest[0];
       if (!entry) {
-        document.getElementById("contentBox").innerHTML = `<div class="empty">No published meeting schedules yet. Configure <code>config/meetings.json</code> and run GitHub Actions.</div>`;
+        document.getElementById("contentBox").innerHTML = `<div class="empty">No published meeting schedules yet. Configure <code>config/meetings.json</code> and run GitHub Actions or publish from 3GPP Hub.</div>`;
         return;
       }
       STATE.currentMeetingId = entry.id;
@@ -721,6 +728,7 @@
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         STATE.meeting = d.meeting || entry;
+        STATE.experimental = isMeetingExperimental(STATE.meeting, entry);
         STATE.sourceFiles = d.source_files || entry.source_files || [];
         STATE.sourceUrls = d.source_urls || [];
         STATE.items = d.items || [];
@@ -731,10 +739,10 @@
         renderAll();
         if (manualNotify) {
           const nextHash = STATE.items.map(x => `${itemFingerprint(x)}@${x.day_display}|${x.time_slot}|${x.room}|${x.status}`).join(";");
-          showToast(prevHash && prevHash !== nextHash ? "🔄 Schedule updated and refreshed!" : "✓ Up to date");
+          showToast(prevHash && prevHash !== nextHash ? "🔄 Schedule updated and refreshed!" : "✓ Already up to date");
         }
       } catch (e) {
-        document.getElementById("contentBox").innerHTML = `<div class="empty">❌ Failed to load meeting data (${esc(e.message)}). For local preview, run <code>python -m http.server</code> instead of opening via <code>file://</code>.</div>`;
+        document.getElementById("contentBox").innerHTML = `<div class="empty">❌ Failed to load schedule data (${esc(e.message)}). If previewing locally, run <code>python -m http.server</code> instead of opening via <code>file://</code>.</div>`;
       }
     }
 
@@ -755,7 +763,11 @@
         STATE.manifest = d.meetings || [];
         const sel = document.getElementById("meetingSelect");
         sel.innerHTML = STATE.manifest.length
-          ? STATE.manifest.map(m => `<option value="${esc(m.id)}">${esc(m.meeting_code)}${m.start_date ? " (" + esc(m.start_date.slice(0, 7)) + ")" : ""}${m.is_experimental ? " [Experimental]" : ""}</option>`).join("")
+          ? STATE.manifest.map(m => {
+              const expTag = isMeetingExperimental(m, m) ? " [Experimental]" : "";
+              const dateTag = m.start_date ? ` (${m.start_date.slice(0, 7)})` : "";
+              return `<option value="${esc(m.id)}">${esc(m.meeting_code + dateTag + expTag)}</option>`;
+            }).join("")
           : `<option value="">No meetings</option>`;
 
         const urlMt = new URLSearchParams(window.location.search).get("meeting") || "";
@@ -763,7 +775,7 @@
         await loadMeetingById(targetId, manualNotify);
       } catch (e) {
         document.getElementById("hdrMeta").textContent = "Failed to load manifest";
-        document.getElementById("contentBox").innerHTML = `<div class="empty">⚠️ Unable to load <code>data/manifest.json</code> (${esc(e.message)}).<br/>For local preview, run <code>python -m http.server 8080</code> in the repo folder and open <code>http://127.0.0.1:8080</code>.</div>`;
+        document.getElementById("contentBox").innerHTML = `<div class="empty">⚠️ Unable to load <code>data/manifest.json</code> (${esc(e.message)}).<br/>If previewing locally, run <code>python -m http.server 8080</code> and open <code>http://127.0.0.1:8080</code>.</div>`;
       }
     }
 
