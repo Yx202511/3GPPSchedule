@@ -36,7 +36,7 @@
       "start_date": "",
       "end_date": "",
       "location": "3GPP FTP Auto",
-      "enabled": false,
+      "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/"

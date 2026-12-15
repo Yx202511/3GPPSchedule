@@ -181,7 +181,15 @@
     </div>
     <div class="sh-head-right">
       <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link to this meeting schedule">🔗 Copy Link</button>
-      <button type="button" class="hdr-btn" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Poll latest schedule JSON every 2 minutes">📡 Auto-Refresh: Off</button>
+      <div style="display:inline-flex;align-items:center;gap:4px;">
+        <button type="button" class="hdr-btn active" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Toggle background auto-refresh">📡 Auto: On (Smart)</button>
+        <select id="selRefreshCadence" class="sh-mt-select" style="font-size:11.5px;padding:4px 7px;max-width:165px;" onchange="onRefreshCadenceChange(this.value)" title="Select polling frequency">
+          <option value="smart" selected>Smart (2m Live / 30m Idle)</option>
+          <option value="120000">Every 2 min (Meeting)</option>
+          <option value="900000">Every 15 min</option>
+          <option value="3600000">Every 60 min (Idle)</option>
+        </select>
+      </div>
       <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)">🔄 Refresh</button>
       <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or all filtered sessions if none starred) to .ics">📅 Export .ics</button>
     </div>
@@ -236,7 +244,9 @@
       viewMode: "list",
       onlyStarred: false,
       onlyChanged: false,
-      autoRefresh: false,
+      autoRefresh: true,
+      refreshCadence: "smart",
+      activeIntervalMs: 1800000,
       refreshTimer: null,
       prefs: { stars: {}, notes: {} },
     };
@@ -692,27 +702,83 @@
       }
     }
 
-    function toggleAutoRefresh() {
-      STATE.autoRefresh = !STATE.autoRefresh;
+    function isDuringMeetingWindow(mObj) {
+      const s = String((mObj && mObj.start_date) || "").trim();
+      const e = String((mObj && mObj.end_date) || s).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      // Active window: from 2 days before start_date through end_date
+      const startDt = new Date(s + "T00:00:00Z");
+      startDt.setUTCDate(startDt.getUTCDate() - 2);
+      const preStart = startDt.toISOString().slice(0, 10);
+      return today >= preStart && today <= e;
+    }
+
+    function resolvePollIntervalMs() {
+      if (STATE.refreshCadence !== "smart") {
+        return Math.max(60000, parseInt(STATE.refreshCadence, 10) || 1800000);
+      }
+      return isDuringMeetingWindow(STATE.meeting) ? 120000 : 1800000; // 2 min during meeting week, 30 min otherwise
+    }
+
+    function formatIntervalShort(ms) {
+      const mins = Math.round(ms / 60000);
+      return mins >= 60 ? `${Math.round(mins / 60)}h` : `${mins}m`;
+    }
+
+    function applyAutoRefreshTimer(notify = false) {
       const btn = document.getElementById("btnAutoRefresh");
+      const sel = document.getElementById("selRefreshCadence");
+      if (sel) sel.disabled = !STATE.autoRefresh;
       if (STATE.refreshTimer) { clearInterval(STATE.refreshTimer); STATE.refreshTimer = null; }
-      if (STATE.autoRefresh) {
+      if (!STATE.autoRefresh) {
+        if (btn) {
+          btn.classList.remove("active");
+          btn.textContent = "📡 Auto: Off";
+        }
+        if (notify) showToast("⏸️ Auto-refresh paused");
+        return;
+      }
+      const ms = resolvePollIntervalMs();
+      STATE.activeIntervalMs = ms;
+      const lbl = formatIntervalShort(ms);
+      if (btn) {
         btn.classList.add("active");
-        btn.textContent = "📡 Auto-Refresh: On (2m)";
-        STATE.refreshTimer = setInterval(() => refreshCurrentMeeting(false), 120000);
-        showToast("📡 Auto-refresh enabled (every 2 minutes)");
-      } else {
-        btn.classList.remove("active");
-        btn.textContent = "📡 Auto-Refresh: Off";
-        showToast("⏸️ Auto-refresh paused");
+        btn.textContent = STATE.refreshCadence === "smart" ? `📡 Auto: ${lbl}` : `📡 Auto: ${lbl}`;
+      }
+      STATE.refreshTimer = setInterval(() => {
+        if (document.hidden) return; // Skip background tab requests when minimized
+        refreshCurrentMeeting(false);
+      }, ms);
+      if (notify) {
+        const modeDesc = STATE.refreshCadence === "smart"
+          ? (isDuringMeetingWindow(STATE.meeting) ? "In-meeting mode: every 2 min" : "Off-meeting mode: every 30 min")
+          : `Every ${lbl}`;
+        showToast(`📡 Auto-refresh active (${modeDesc})`);
       }
     }
 
+    function onRefreshCadenceChange(val) {
+      STATE.refreshCadence = val || "smart";
+      if (!STATE.autoRefresh) STATE.autoRefresh = true;
+      applyAutoRefreshTimer(true);
+    }
+
+    function toggleAutoRefresh() {
+      STATE.autoRefresh = !STATE.autoRefresh;
+      applyAutoRefreshTimer(true);
+    }
+
     async function loadMeetingById(mtId, manualNotify = false) {
-      const entry = STATE.manifest.find(x => x.id === mtId) || STATE.manifest[0];
+      const exactMatch = mtId ? STATE.manifest.find(x => x.id === mtId) : null;
+      const entry = exactMatch || STATE.manifest[0];
       if (!entry) {
         document.getElementById("contentBox").innerHTML = `<div class="empty">No published meeting schedules yet. Configure <code>config/meetings.json</code> and run GitHub Actions or publish from 3GPP Hub.</div>`;
         return;
+      }
+      if (mtId && !exactMatch) {
+        showToast(`ℹ️ Meeting "${mtId}" is not in manifest yet; showing ${entry.meeting_code}.`);
       }
       STATE.currentMeetingId = entry.id;
       document.getElementById("meetingSelect").value = entry.id;
@@ -729,6 +795,12 @@
         const d = await r.json();
         STATE.meeting = d.meeting || entry;
         STATE.experimental = isMeetingExperimental(STATE.meeting, entry);
+        const selEl = document.getElementById("meetingSelect");
+        if (selEl && selEl.selectedOptions && selEl.selectedOptions[0]) {
+          const baseCode = STATE.meeting.meeting_code || entry.meeting_code || entry.id;
+          const dStr = (STATE.meeting.start_date || entry.start_date || "").slice(0, 7);
+          selEl.selectedOptions[0].textContent = `${baseCode}${dStr ? " (" + dStr + ")" : ""}${STATE.experimental ? " [Experimental]" : ""}`;
+        }
         STATE.sourceFiles = d.source_files || entry.source_files || [];
         STATE.sourceUrls = d.source_urls || [];
         STATE.items = d.items || [];
@@ -737,6 +809,9 @@
         renderHeader();
         populateFacets();
         renderAll();
+        if (STATE.autoRefresh && resolvePollIntervalMs() !== STATE.activeIntervalMs) {
+          applyAutoRefreshTimer(false);
+        }
         if (manualNotify) {
           const nextHash = STATE.items.map(x => `${itemFingerprint(x)}@${x.day_display}|${x.time_slot}|${x.room}|${x.status}`).join(";");
           showToast(prevHash && prevHash !== nextHash ? "🔄 Schedule updated and refreshed!" : "✓ Already up to date");
@@ -779,7 +854,7 @@
       }
     }
 
-    loadManifest(false);
+    loadManifest(false).then(() => applyAutoRefreshTimer(false));
   </script>
 </body>
 </html>
