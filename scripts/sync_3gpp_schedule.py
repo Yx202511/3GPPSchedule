@@ -492,14 +492,25 @@ def parse_2d_table(
     if len(cleaned_rows) < 2:
         return []
 
-    # 跳过非日程表（如 RAN3 Agenda 主文档中的 TDoc 审批表、颜色图例表、Future meeting dates 表）
+    # 跳过非日程表（如 Agenda 主文档中的 TDoc 审批表、重要日期/注册截止表、颜色图例表、Future meeting dates 表）
     first_row_joined = " ".join(cleaned_rows[0]).lower()
     if ("tdoc" in first_row_joined and "comments" in first_row_joined) or ("venue" in first_row_joined and "dates" in first_row_joined and "location" in first_row_joined):
+        return []
+    if "registration" in first_row_joined and "time" not in first_row_joined:
         return []
     if len(cleaned_rows[0]) == 1 and len(cleaned_rows) <= 8:
         return []
     if any("r3-xxxxxx" in r[0].lower() or "r2-xxxxxx" in r[0].lower() or "r1-xxxxxx" in r[0].lower() for r in cleaned_rows[:3] if r):
         return []
+
+    # 严格日程表门禁：整张表必须至少包含 2 个有效时间段（如 09:00-10:30 或 09:00），否则视为普通行政/日期说明表直接跳过
+    all_cells_text = " ".join(" ".join(r) for r in cleaned_rows)
+    time_hits = TIME_SLOT_RE.findall(re.sub(r"\s+", " ", all_cells_text))
+    if len(time_hits) < 2:
+        # 仅当存在多列 Mon~Fri 表头且有单点时间（如 RAN3 的 09:00）时放行
+        has_wd_hdr = any(sum(1 for c in r if detect_weekday(c) is not None) >= 3 for r in cleaned_rows[:3])
+        if not has_wd_hdr:
+            return []
 
     header_idx = 0
     best_score = -1
@@ -627,6 +638,10 @@ def parse_2d_table(
                 continue
             if re.match(r"^(lunch|coffee|break|tea)\b", topic, re.IGNORECASE):
                 continue
+            if not normalize_time_slot(t_raw):
+                continue
+            if re.search(r"\b(document number request|tdoc submission deadline|meeting registration|start of meeting|close of meeting)\b", topic, re.IGNORECASE):
+                continue
             day_lbl, sch_date = infer_schedule_date(d_raw, meeting_start_date)
             room = normalize_room_label(cell(col_room)) if cell(col_room) else ("Offline Room" if default_session_type == "Offline" else "Main Room")
             ext_ag, ext_ch = extract_agenda_and_chair(topic)
@@ -707,13 +722,18 @@ def parse_2d_table(
                 continue
             seen_in_row.add((cur_time, val))
 
+            eff_time = normalize_time_slot(val) or cur_time
+            if not eff_time:
+                continue
+            if re.search(r"\b(document number request|tdoc submission deadline|meeting registration|start of meeting|close of meeting)\b", val, re.IGNORECASE):
+                continue
             ext_ag, ext_ch = extract_agenda_and_chair(val)
             s_type = "Offline" if ("offline" in room_name.lower() or "ad hoc" in room_name.lower() or "ad-hoc" in room_name.lower() or "offline" in val.lower() or default_session_type == "Offline") else "Online"
             items.append({
                 "day_label": day_lbl,
                 "schedule_date": sch_date,
                 "day_display": f"{sch_date} {day_lbl}".strip() if sch_date else (day_lbl or cur_day_raw),
-                "time_slot": normalize_time_slot(val) or cur_time,
+                "time_slot": eff_time,
                 "room": room_name,
                 "session_type": s_type,
                 "agenda_item": ext_ag,
@@ -825,6 +845,81 @@ def parse_csv_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Lis
     text = raw_bytes.decode("utf-8-sig", errors="replace")
     rows = list(csv.reader(io.StringIO(text)))
     return parse_2d_table(rows, start_date, default_type)
+
+
+
+def extract_meeting_meta_from_text(text: str) -> Dict[str, str]:
+    """从文档抬头段落提取真实会期（start_date / end_date）与地点（location）"""
+    out = {"start_date": "", "end_date": "", "location": ""}
+    txt = str(text or "")
+    # 1) 匹配同月跨日：如 "24 – 28 Aug 2026" / "16-20 Nov 2026" / "Nov. 16-20, 2026" / "7 - 10 December 2026"
+    m1 = re.search(
+        r"\b(\d{1,2})\s*[-–—~to]+\s*(\d{1,2})\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[,\s]+(20\d{2})\b",
+        txt,
+        re.IGNORECASE,
+    )
+    if m1:
+        d1, d2, mon_s, yr_s = int(m1.group(1)), int(m1.group(2)), m1.group(3).lower()[:3], int(m1.group(4))
+        mo = MONTH_MAP.get(mon_s, 0)
+        if mo and 1 <= d1 <= d2 <= 31:
+            try:
+                out["start_date"] = datetime(yr_s, mo, d1).strftime("%Y-%m-%d")
+                out["end_date"] = datetime(yr_s, mo, d2).strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+    if not out["start_date"]:
+        m2 = re.search(
+            r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})\s*[-–—~to]+\s*(\d{1,2})[,\s]+(20\d{2})\b",
+            txt,
+            re.IGNORECASE,
+        )
+        if m2:
+            mon_s, d1, d2, yr_s = m2.group(1).lower()[:3], int(m2.group(2)), int(m2.group(3)), int(m2.group(4))
+            mo = MONTH_MAP.get(mon_s, 0)
+            if mo and 1 <= d1 <= d2 <= 31:
+                try:
+                    out["start_date"] = datetime(yr_s, mo, d1).strftime("%Y-%m-%d")
+                    out["end_date"] = datetime(yr_s, mo, d2).strftime("%Y-%m-%d")
+                except ValueError:
+                    pass
+    # 2) 匹配 "City, Country" 地点行（在日期之前或同一行）
+    for line in txt.splitlines()[:12]:
+        ln = line.strip()
+        if not ln or len(ln) > 90:
+            continue
+        ml = re.search(r"^([A-Z][A-Za-z\s\-]+,\s*[A-Z][A-Za-z\s\-]+?)(?:[,\s]+\d{1,2}\s*[-–]|$)", ln)
+        if ml and not re.search(r"(3GPP|TSG|Agenda|Source|Title|Document|Approval)", ml.group(1), re.IGNORECASE):
+            out["location"] = ml.group(1).strip().rstrip(",")
+            break
+    return out
+
+
+def extract_file_meeting_meta(filename: str, raw_bytes: bytes) -> Dict[str, str]:
+    meta = {"start_date": "", "end_date": "", "location": ""}
+    for sub_name, sub_bytes in unpack_file_bytes(filename, raw_bytes):
+        low = sub_name.lower()
+        head_txt = ""
+        if low.endswith(".docx") and DocxDocument is not None:
+            try:
+                doc = DocxDocument(io.BytesIO(sub_bytes))
+                head_txt = "\n".join(p.text.strip() for p in doc.paragraphs[:15] if p.text.strip())
+            except Exception:
+                pass
+        elif low.endswith(".pptx") and PptxPresentation is not None:
+            try:
+                prs = PptxPresentation(io.BytesIO(sub_bytes))
+                if prs.slides:
+                    head_txt = "\n".join(sh.text_frame.text.strip() for sh in prs.slides[0].shapes if sh.has_text_frame)
+            except Exception:
+                pass
+        if head_txt:
+            cand = extract_meeting_meta_from_text(head_txt)
+            if cand["start_date"] and not meta["start_date"]:
+                meta["start_date"] = cand["start_date"]
+                meta["end_date"] = cand["end_date"]
+            if cand["location"] and not meta["location"]:
+                meta["location"] = cand["location"]
+    return meta
 
 
 def parse_schedule_file(filename: str, raw_bytes: bytes, start_date: str, bucket: str) -> List[Dict[str, Any]]:
@@ -990,9 +1085,9 @@ def sync_one_meeting(
             "id": mt_id,
             "meeting_code": old_payload.get("meeting", {}).get("meeting_code") or detected_code or mt_id,
             "wg_name": mt_cfg.get("wg_name", ""),
-            "start_date": mt_cfg.get("start_date", ""),
-            "end_date": mt_cfg.get("end_date", ""),
-            "location": mt_cfg.get("location", ""),
+            "start_date": eff_start,
+            "end_date": eff_end,
+            "location": eff_loc,
             "file": f"data/{mt_id}.json",
             "source_files": [f["name"] for f in picked_files],
             "item_count": len(old_payload.get("items", [])),
@@ -1003,15 +1098,42 @@ def sync_one_meeting(
     parsed_all: List[Dict[str, Any]] = []
     source_names: List[str] = []
     source_urls: List[str] = []
+    eff_start = str(mt_cfg.get("start_date") or "").strip()
+    eff_end = str(mt_cfg.get("end_date") or "").strip()
+    eff_loc = str(mt_cfg.get("location") or "").strip()
+    if eff_loc == "3GPP FTP Auto":
+        eff_loc = ""
+
     for f in picked_files:
         print(f"  [FETCH] {mt_id} <- {f['name']} ({f['url']})")
         resp = sess.get(f["url"], timeout=35)
         resp.raise_for_status()
-        items = parse_schedule_file(f["name"], resp.content, mt_cfg.get("start_date", ""), f.get("bucket", "online"))
+        if not eff_start or not eff_loc:
+            fmeta = extract_file_meeting_meta(f["name"], resp.content)
+            if not eff_start and fmeta["start_date"]:
+                eff_start = fmeta["start_date"]
+            if not eff_end and fmeta["end_date"]:
+                eff_end = fmeta["end_date"]
+            if not eff_loc and fmeta["location"]:
+                eff_loc = fmeta["location"]
+        items = parse_schedule_file(f["name"], resp.content, eff_start, f.get("bucket", "online"))
         print(f"          解析出 {len(items)} 条日程")
         parsed_all.extend(items)
         source_names.append(f["name"])
         source_urls.append(f["url"])
+
+    # 若日程条目中提取到了具体 YYYY-MM-DD 日期，自动反推并补全整场会议的 start_date / end_date
+    item_dates = sorted({it["schedule_date"] for it in parsed_all if re.match(r"^20\d{2}-\d{2}-\d{2}$", str(it.get("schedule_date") or ""))})
+    if item_dates:
+        if not eff_start:
+            eff_start = item_dates[0]
+        if not eff_end:
+            eff_end = item_dates[-1]
+    elif eff_start and not eff_end:
+        try:
+            eff_end = (datetime.strptime(eff_start, "%Y-%m-%d") + timedelta(days=4)).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
 
     parsed_all = dedupe_items(parsed_all)
     if not parsed_all:
@@ -1032,9 +1154,9 @@ def sync_one_meeting(
                 "id": mt_id,
                 "meeting_code": detected_code or mt_cfg.get("meeting_code") or mt_id,
                 "wg_name": mt_cfg.get("wg_name", ""),
-                "start_date": mt_cfg.get("start_date", ""),
-                "end_date": mt_cfg.get("end_date", ""),
-                "location": mt_cfg.get("location", ""),
+                "start_date": eff_start,
+                "end_date": eff_end,
+                "location": eff_loc,
             },
             "last_synced_at": ts_now,
             "source_files": source_names,
@@ -1052,9 +1174,9 @@ def sync_one_meeting(
         "id": mt_id,
         "meeting_code": detected_code or mt_cfg.get("meeting_code") or mt_id,
         "wg_name": mt_cfg.get("wg_name", ""),
-        "start_date": mt_cfg.get("start_date", ""),
-        "end_date": mt_cfg.get("end_date", ""),
-        "location": mt_cfg.get("location", ""),
+        "start_date": eff_start,
+        "end_date": eff_end,
+        "location": eff_loc,
         "file": f"data/{mt_id}.json",
         "source_files": source_names,
         "item_count": len(merged_items),
@@ -1067,6 +1189,13 @@ def _apply_auto_experimental(entry: Dict[str, Any]) -> Dict[str, Any]:
     """若会议结束日期已过当前日期，自动将该场会议及其 JSON 标记为 experimental=True"""
     today_ymd = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
     end_d = str(entry.get("end_date") or "").strip()
+    start_d = str(entry.get("start_date") or "").strip()
+    if not end_d and re.match(r"^20\d{2}-\d{2}-\d{2}$", start_d):
+        try:
+            end_d = (datetime.strptime(start_d, "%Y-%m-%d") + timedelta(days=4)).strftime("%Y-%m-%d")
+            entry["end_date"] = end_d
+        except ValueError:
+            pass
     is_exp = bool(entry.get("experimental", False))
     if re.match(r"^20\d{2}-\d{2}-\d{2}$", end_d) and end_d < today_ymd:
         is_exp = True

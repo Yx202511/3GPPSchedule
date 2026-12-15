@@ -353,10 +353,33 @@
     }
     document.addEventListener("click", closeHdrMenu);
 
+    function inferDateFromMeetingStart(dayLbl) {
+      const s = String((STATE.meeting && STATE.meeting.start_date) || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+      const wdMap = { mon: 0, monday: 0, tue: 1, tuesday: 1, wed: 2, wednesday: 2, thu: 3, thursday: 3, fri: 4, friday: 4, sat: 5, saturday: 5, sun: 6, sunday: 6 };
+      const m = /\b(Mon|Monday|Tue|Tuesday|Wed|Wednesday|Thu|Thursday|Fri|Friday|Sat|Saturday|Sun|Sunday)\b/i.exec(String(dayLbl || ""));
+      if (!m) return "";
+      const targetWd = wdMap[m[1].toLowerCase()];
+      if (targetWd === undefined) return "";
+      const base = new Date(s + "T00:00:00Z");
+      const baseWd = (base.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+      const delta = (targetWd - baseWd + 7) % 7;
+      base.setUTCDate(base.getUTCDate() + delta);
+      return base.toISOString().slice(0, 10);
+    }
+
     function normalizeDayLabel(it) {
       const raw = String((it && (it.day_display || it.day_label)) || "").trim();
       if (/^day\s*1$/i.test(raw)) return "General / Notes (Day 1)";
-      return raw || "Unscheduled";
+      if (!raw) return "Unscheduled";
+      // 若尚未带 YYYY-MM-DD 且当前会议已知 start_date，自动补全具体日期（如 "2026-11-16 Mon"）
+      if (!/^20\d{2}-\d{2}-\d{2}/.test(raw)) {
+        const ymd = String((it && it.schedule_date) || "").trim() || inferDateFromMeetingStart(raw);
+        if (/^20\d{2}-\d{2}-\d{2}$/.test(ymd)) {
+          return `${ymd} ${raw}`;
+        }
+      }
+      return raw;
     }
 
     function dayChronoRank(dayStr) {
@@ -502,13 +525,21 @@
       return m ? parseInt(m[1], 10) : null;
     }
 
-    function isMeetingExperimental(mObj, entryObj) {
+    function isMeetingExperimental(mObj, entryObj, itemsArr = null) {
       if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental))) return true;
-      const endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
-      if (/^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
-        const now = new Date();
-        const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-        if (endStr < todayYmd) return true;
+      const now = new Date();
+      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      let endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
+      const startStr = String((mObj && mObj.start_date) || (entryObj && entryObj.start_date) || "").trim();
+      if (!endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) {
+        const dt = new Date(startStr + "T00:00:00Z");
+        dt.setUTCDate(dt.getUTCDate() + 4);
+        endStr = dt.toISOString().slice(0, 10);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(endStr) && endStr < todayYmd) return true;
+      if (Array.isArray(itemsArr) && itemsArr.length) {
+        const itemDates = itemsArr.map(x => String(x.schedule_date || "").trim()).filter(s => /^20\d{2}-\d{2}-\d{2}$/.test(s)).sort();
+        if (itemDates.length && itemDates[itemDates.length - 1] < todayYmd) return true;
       }
       const wg = String((mObj && mObj.wg_name) || (entryObj && entryObj.wg_name) || "").trim().toUpperCase();
       const seq = parseMeetingSeqNum((mObj && mObj.meeting_code) || (entryObj && entryObj.meeting_code));
@@ -556,7 +587,8 @@
       const bits = [];
       if (m.wg_name) bits.push(`WG: <b>${esc(m.wg_name)}</b>`);
       if (m.start_date) bits.push(`Dates: <b>${esc(m.start_date)}${m.end_date ? " ~ " + esc(m.end_date) : ""}</b>`);
-      if (m.location) bits.push(`Location: <b>${esc(m.location)}</b>`);
+      const locClean = String(m.location || "").trim();
+      if (locClean && locClean !== "3GPP FTP Auto") bits.push(`Venue: <b>${esc(locClean)}</b>`);
       if (STATE.sourceFiles.length) {
         const srcLinks = STATE.sourceFiles.map((fn, idx) => {
           const cleanFn = String(fn || "").replace("3GPP Hub 管理员发布", "3GPP Hub");
@@ -565,7 +597,7 @@
         }).join(" + ");
         bits.push(`Source: ${srcLinks}`);
       }
-      if (STATE.lastSyncedAt) bits.push(`Updated: <b>${esc(STATE.lastSyncedAt)}</b>`);
+      if (STATE.lastSyncedAt) bits.push(`Synced (GitHub): <b>${esc(STATE.lastSyncedAt)}</b>`);
       document.getElementById("hdrMeta").innerHTML = bits.join(" &nbsp;|&nbsp; ") || "Public 3GPP Meeting Schedule";
     }
 
@@ -957,7 +989,7 @@
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         STATE.meeting = d.meeting || entry;
-        STATE.experimental = isMeetingExperimental(STATE.meeting, entry);
+        STATE.experimental = isMeetingExperimental(STATE.meeting, entry, d.items || []);
         const selEl = document.getElementById("meetingSelect");
         if (selEl && selEl.selectedOptions && selEl.selectedOptions[0]) {
           const baseCode = STATE.meeting.meeting_code || entry.meeting_code || entry.id;

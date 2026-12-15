@@ -14,7 +14,7 @@
       "wg_name": "RAN",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -42,7 +42,7 @@
       "wg_name": "RAN1",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -70,7 +70,7 @@
       "wg_name": "RAN2",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -98,7 +98,7 @@
       "wg_name": "RAN3",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -127,7 +127,7 @@
       "wg_name": "RAN4",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -155,7 +155,7 @@
       "wg_name": "RAN5",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -182,7 +182,7 @@
       "wg_name": "RAN6",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": false,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -209,7 +209,7 @@
       "wg_name": "SA",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -237,7 +237,7 @@
       "wg_name": "SA1",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -264,7 +264,7 @@
       "wg_name": "SA2",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -292,7 +292,7 @@
       "wg_name": "SA3",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -319,7 +319,7 @@
       "wg_name": "SA4",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -346,7 +346,7 @@
       "wg_name": "SA5",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
@@ -373,7 +373,7 @@
       "wg_name": "SA6",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "enabled": true,
       "auto_latest": true,
       "ftp_parent_urls": [
