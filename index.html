@@ -173,7 +173,10 @@
     <div class="sh-brand">
       <div class="sh-title-row">
         <span class="sh-title" id="hdrTitle">📅 3GPP Meeting Schedule</span>
-        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Switch synced 3GPP meetings"></select>
+        <select id="wgSelect" class="sh-mt-select" style="max-width:175px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA)">
+          <option value="ALL">🌐 All WGs</option>
+        </select>
+        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
         <span class="sh-pill" id="hdrModePill">☁️ Auto-Synced</span>
         <span class="sh-pill exp" id="hdrExpPill" style="display:none;">🧪 Experimental</span>
       </div>
@@ -234,6 +237,7 @@
   <script>
     const STATE = {
       manifest: [],
+      selectedWg: "ALL",
       currentMeetingId: "",
       meeting: {},
       experimental: false,
@@ -360,13 +364,27 @@
       return conflictIdx;
     }
 
+    function parseMeetingSeqNum(code) {
+      const m = /#(\d+)/.exec(String(code || ""));
+      return m ? parseInt(m[1], 10) : null;
+    }
+
     function isMeetingExperimental(mObj, entryObj) {
-      if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental) || STATE.experimental)) return true;
+      if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental))) return true;
       const endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
         const now = new Date();
         const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
         if (endStr < todayYmd) return true;
+      }
+      const wg = String((mObj && mObj.wg_name) || (entryObj && entryObj.wg_name) || "").trim().toUpperCase();
+      const seq = parseMeetingSeqNum((mObj && mObj.meeting_code) || (entryObj && entryObj.meeting_code));
+      if (wg && seq !== null && Array.isArray(STATE.manifest)) {
+        for (const other of STATE.manifest) {
+          if (String(other.wg_name || "").trim().toUpperCase() !== wg) continue;
+          const oSeq = parseMeetingSeqNum(other.meeting_code);
+          if (oSeq !== null && oSeq > seq) return true;
+        }
       }
       return false;
     }
@@ -831,23 +849,117 @@
       await loadManifest(manualNotify);
     }
 
+    const WG_CATALOG_ORDER = [
+      "RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6",
+      "SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"
+    ];
+
+    function inferWgName(m) {
+      const w = String(m.wg_name || "").trim().toUpperCase();
+      if (w) return w;
+      const mc = String(m.meeting_code || m.id || "").trim().toUpperCase();
+      const hit = /^(RAN[1-6]?|SA[1-6]?|CT[1-6]?)/.exec(mc.replace(/[#_]/g, " "));
+      return hit ? hit[1] : "OTHER";
+    }
+
+    function getManifestBySelectedWg() {
+      const sw = STATE.selectedWg || "ALL";
+      if (sw === "ALL") return STATE.manifest;
+      if (sw === "SERIES_RAN") return STATE.manifest.filter(m => inferWgName(m).startsWith("RAN"));
+      if (sw === "SERIES_SA") return STATE.manifest.filter(m => inferWgName(m).startsWith("SA"));
+      return STATE.manifest.filter(m => inferWgName(m) === sw);
+    }
+
+    function rebuildWgAndMeetingSelectors() {
+      const counts = {};
+      for (const m of STATE.manifest) {
+        const w = inferWgName(m);
+        counts[w] = (counts[w] || 0) + 1;
+      }
+      const wgSel = document.getElementById("wgSelect");
+      if (wgSel) {
+        const ranTotal = Object.entries(counts).filter(([k]) => k.startsWith("RAN")).reduce((a, b) => a + b[1], 0);
+        const saTotal = Object.entries(counts).filter(([k]) => k.startsWith("SA")).reduce((a, b) => a + b[1], 0);
+        const extraWgs = Object.keys(counts).filter(k => !WG_CATALOG_ORDER.includes(k) && k !== "OTHER");
+        const ranList = ["RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6"];
+        const saList = ["SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"];
+
+        let optHtml = `<option value="ALL">🌐 All WGs (${STATE.manifest.length})</option>`;
+        optHtml += `<optgroup label="RAN Series (Radio Access)">`;
+        optHtml += `<option value="SERIES_RAN">📡 All RAN (${ranTotal})</option>`;
+        for (const w of ranList) {
+          const lbl = w === "RAN" ? "RAN (Plenary)" : w;
+          optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
+        }
+        optHtml += `</optgroup>`;
+        optHtml += `<optgroup label="SA Series (System &amp; Architecture)">`;
+        optHtml += `<option value="SERIES_SA">🏗️ All SA (${saTotal})</option>`;
+        for (const w of saList) {
+          const lbl = w === "SA" ? "SA (Plenary)" : w;
+          optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
+        }
+        optHtml += `</optgroup>`;
+        if (extraWgs.length) {
+          optHtml += `<optgroup label="Other Groups">`;
+          for (const w of extraWgs) optHtml += `<option value="${esc(w)}">${esc(w)} (${counts[w]})</option>`;
+          optHtml += `</optgroup>`;
+        }
+        wgSel.innerHTML = optHtml;
+        wgSel.value = STATE.selectedWg || "ALL";
+      }
+
+      const filtered = getManifestBySelectedWg();
+      const sel = document.getElementById("meetingSelect");
+      if (sel) {
+        sel.innerHTML = filtered.length
+          ? filtered.map(m => {
+              const expTag = isMeetingExperimental(m, m) ? " [Experimental]" : "";
+              const dateTag = m.start_date ? ` (${m.start_date.slice(0, 7)})` : "";
+              return `<option value="${esc(m.id)}">${esc(m.meeting_code + dateTag + expTag)}</option>`;
+            }).join("")
+          : `<option value="">No synced schedule for this WG</option>`;
+      }
+      return filtered;
+    }
+
+    async function onWgFilterChange(wgVal) {
+      STATE.selectedWg = wgVal || "ALL";
+      try {
+        const u = new URL(window.location.href);
+        if (STATE.selectedWg === "ALL") u.searchParams.delete("wg");
+        else u.searchParams.set("wg", STATE.selectedWg);
+        window.history.replaceState({}, "", u.toString());
+      } catch (_) {}
+      const filtered = rebuildWgAndMeetingSelectors();
+      if (!filtered.length) {
+        STATE.currentMeetingId = "";
+        STATE.items = [];
+        document.getElementById("hdrMeta").innerHTML = `No schedule synced yet for <b>${esc(STATE.selectedWg)}</b>. Trigger GitHub Actions (with <code>wg_filter=${esc(STATE.selectedWg)}</code>) or publish from 3GPP Hub.`;
+        document.getElementById("bannersBox").innerHTML = "";
+        document.getElementById("contentBox").innerHTML = `<div class="empty">No schedule data synced yet for <b>${esc(STATE.selectedWg)}</b>.<br/>Run GitHub Actions <b>Auto Sync 3GPP Schedule</b> or publish from your local 3GPP Hub.</div>`;
+        return;
+      }
+      const nextId = filtered.some(x => x.id === STATE.currentMeetingId) ? STATE.currentMeetingId : filtered[0].id;
+      resetFilters();
+      await loadMeetingById(nextId, false);
+    }
+
     async function loadManifest(manualNotify = false) {
       try {
         const r = await fetch(`data/manifest.json?t=${Date.now()}`, { cache: "no-store" });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         STATE.manifest = d.meetings || [];
-        const sel = document.getElementById("meetingSelect");
-        sel.innerHTML = STATE.manifest.length
-          ? STATE.manifest.map(m => {
-              const expTag = isMeetingExperimental(m, m) ? " [Experimental]" : "";
-              const dateTag = m.start_date ? ` (${m.start_date.slice(0, 7)})` : "";
-              return `<option value="${esc(m.id)}">${esc(m.meeting_code + dateTag + expTag)}</option>`;
-            }).join("")
-          : `<option value="">No meetings</option>`;
 
-        const urlMt = new URLSearchParams(window.location.search).get("meeting") || "";
-        const targetId = STATE.currentMeetingId || urlMt || (STATE.manifest[0] ? STATE.manifest[0].id : "");
+        const sp = new URLSearchParams(window.location.search);
+        const urlWg = (sp.get("wg") || "").trim().toUpperCase();
+        const urlMt = (sp.get("meeting") || "").trim();
+        if (!STATE.currentMeetingId && urlWg) {
+          STATE.selectedWg = urlWg;
+        }
+        const filtered = rebuildWgAndMeetingSelectors();
+        const pool = filtered.length ? filtered : STATE.manifest;
+        const targetId = STATE.currentMeetingId || urlMt || (pool[0] ? pool[0].id : "");
         await loadMeetingById(targetId, manualNotify);
       } catch (e) {
         document.getElementById("hdrMeta").textContent = "Failed to load manifest";

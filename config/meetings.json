@@ -9,18 +9,47 @@
   ],
   "meetings": [
     {
-      "id": "RAN2_137",
-      "meeting_code": "RAN2#137",
-      "wg_name": "RAN2",
-      "start_date": "2027-01-25",
-      "end_date": "2027-01-29",
-      "location": "Kobe, JP",
+      "id": "RAN_LATEST",
+      "meeting_code": "RAN (Plenary Latest)",
+      "wg_name": "RAN",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
       "enabled": true,
-      "auto_latest": false,
-      "remote_urls": [
-        "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_137/Agenda/",
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/Agenda/",
-        "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_137/Inbox/"
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/TSG_RAN/"
+      ],
+      "folder_pattern": "^TSGR_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "agenda"
+      ]
+    },
+    {
+      "id": "RAN1_LATEST",
+      "meeting_code": "RAN1 (Latest)",
+      "wg_name": "RAN1",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/"
+      ],
+      "folder_pattern": "^TSGR1_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
       ],
       "keywords": [
         "schedule",
@@ -31,7 +60,7 @@
     },
     {
       "id": "RAN2_LATEST",
-      "meeting_code": "RAN2 (最新届自动追踪)",
+      "meeting_code": "RAN2 (Latest)",
       "wg_name": "RAN2",
       "start_date": "",
       "end_date": "",
@@ -42,6 +71,275 @@
         "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/"
       ],
       "folder_pattern": "^TSGR2_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "breakout"
+      ]
+    },
+    {
+      "id": "RAN3_LATEST",
+      "meeting_code": "RAN3 (Latest)",
+      "wg_name": "RAN3",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG3_Iu/"
+      ],
+      "folder_pattern": "^TSGR3_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "breakout"
+      ]
+    },
+    {
+      "id": "RAN4_LATEST",
+      "meeting_code": "RAN4 (Latest)",
+      "wg_name": "RAN4",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG4_Radio/"
+      ],
+      "folder_pattern": "^TSGR4_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "breakout"
+      ]
+    },
+    {
+      "id": "RAN5_LATEST",
+      "meeting_code": "RAN5 (Latest)",
+      "wg_name": "RAN5",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG5_Test_ex-T1/"
+      ],
+      "folder_pattern": "^TSGR5_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    },
+    {
+      "id": "RAN6_LATEST",
+      "meeting_code": "RAN6 (Latest / Archive)",
+      "wg_name": "RAN6",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": false,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG6_Legacy/"
+      ],
+      "folder_pattern": "^TSGR6_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    },
+    {
+      "id": "SA_LATEST",
+      "meeting_code": "SA (Plenary Latest)",
+      "wg_name": "SA",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/TSG_SA/"
+      ],
+      "folder_pattern": "^TSGS_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "agenda"
+      ]
+    },
+    {
+      "id": "SA1_LATEST",
+      "meeting_code": "SA1 (Latest)",
+      "wg_name": "SA1",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/WG1_Serv/"
+      ],
+      "folder_pattern": "^TSGS1_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    },
+    {
+      "id": "SA2_LATEST",
+      "meeting_code": "SA2 (Latest)",
+      "wg_name": "SA2",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/WG2_Arch/"
+      ],
+      "folder_pattern": "^TSGS2_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan",
+        "breakout"
+      ]
+    },
+    {
+      "id": "SA3_LATEST",
+      "meeting_code": "SA3 (Latest)",
+      "wg_name": "SA3",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/WG3_Security/"
+      ],
+      "folder_pattern": "^TSGS3_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    },
+    {
+      "id": "SA4_LATEST",
+      "meeting_code": "SA4 (Latest)",
+      "wg_name": "SA4",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/WG4_CODEC/"
+      ],
+      "folder_pattern": "^TSGS4_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    },
+    {
+      "id": "SA5_LATEST",
+      "meeting_code": "SA5 (Latest)",
+      "wg_name": "SA5",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/WG5_TM/"
+      ],
+      "folder_pattern": "^TSGS5_\\d+[a-z]*$",
+      "sub_dirs": [
+        "Agenda/",
+        "Inbox/",
+        ""
+      ],
+      "keywords": [
+        "schedule",
+        "offline",
+        "timeplan"
+      ]
+    },
+    {
+      "id": "SA6_LATEST",
+      "meeting_code": "SA6 (Latest)",
+      "wg_name": "SA6",
+      "start_date": "",
+      "end_date": "",
+      "location": "3GPP FTP Auto",
+      "enabled": true,
+      "auto_latest": true,
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_sa/WG6_MissionCritical/"
+      ],
+      "folder_pattern": "^TSGS6_\\d+[a-z]*$",
       "sub_dirs": [
         "Agenda/",
         "Inbox/",

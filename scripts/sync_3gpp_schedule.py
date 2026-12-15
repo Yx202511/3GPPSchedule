@@ -933,12 +933,16 @@ def main() -> int:
     parser.add_argument("--meeting-code", default="", help="临时手动指定单场会议号")
     parser.add_argument("--remote-url", default="", help="临时手动指定 3GPP FTP 目录或文件直链")
     parser.add_argument("--wg-name", default="", help="临时手动指定工作组名（如 RAN2）")
+    parser.add_argument("--wg-filter", default="", help="可选：仅同步指定工作组（逗号分隔，如 RAN,RAN1,RAN2,SA2；留空同步全部启用项）")
     parser.add_argument("--start-date", default="", help="临时手动指定会议开始日期 YYYY-MM-DD")
     args = parser.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
     default_kws = cfg.get("default_keywords") or ["schedule", "offline", "timeplan"]
     meetings_list = [m for m in (cfg.get("meetings") or []) if m.get("enabled", True)]
+    if args.wg_filter.strip():
+        wanted_wgs = {w.strip().upper() for w in args.wg_filter.split(",") if w.strip()}
+        meetings_list = [m for m in meetings_list if str(m.get("wg_name") or "").strip().upper() in wanted_wgs]
 
     if args.meeting_code.strip() and args.remote_url.strip():
         ad_hoc_id = re.sub(r"[^\w\-]+", "_", args.meeting_code.strip())

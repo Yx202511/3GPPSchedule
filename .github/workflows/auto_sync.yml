@@ -8,8 +8,13 @@ on:
     - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
+      wg_filter:
+        description: "Optional: comma-separated WGs to sync (e.g. RAN,RAN1,RAN2,SA2; leave empty for all enabled)"
+        required: false
+        default: ""
+        type: string
       force_sync:
-        description: "强制重新解析并覆写（忽略版本签名缓存）"
+        description: "Force re-parse and overwrite (ignore source signature cache)"
         required: false
         default: "false"
         type: boolean
@@ -54,12 +59,16 @@ jobs:
 
       - name: Run 3GPP FTP Schedule Sync
         env:
+          WG_FILTER: ${{ github.event.inputs.wg_filter }}
           FORCE_SYNC: ${{ github.event.inputs.force_sync }}
           IN_MEETING: ${{ github.event.inputs.meeting_code }}
           IN_URL: ${{ github.event.inputs.remote_url }}
           IN_START: ${{ github.event.inputs.start_date }}
         run: |
           ARGS=()
+          if [ -n "$WG_FILTER" ]; then
+            ARGS+=(--wg-filter "$WG_FILTER")
+          fi
           if [ "$FORCE_SYNC" = "true" ]; then
             ARGS+=(--force)
           fi
