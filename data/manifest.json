@@ -1,22 +1,6 @@
 {
-  "updated_at": "2026-12-15 14:29 (UTC+8)",
+  "updated_at": "2026-12-15 15:47 (UTC+8)",
   "meetings": [
-    {
-      "id": "RAN2_137",
-      "meeting_code": "RAN2#137",
-      "wg_name": "RAN2",
-      "start_date": "2027-01-25",
-      "end_date": "2027-01-29",
-      "location": "Kobe, JP",
-      "file": "data/RAN2_137.json",
-      "source_files": [
-        "3GPP Hub 管理员发布"
-      ],
-      "item_count": 57,
-      "last_synced_at": "2026-12-14 17:10 (UTC+8)",
-      "managed_by": "hub_push",
-      "experimental": false
-    },
     {
       "id": "RAN2_136",
       "meeting_code": "RAN2#136",
