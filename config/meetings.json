@@ -105,7 +105,8 @@
         "schedule",
         "offline",
         "timeplan",
-        "breakout"
+        "breakout",
+        "agenda"
       ]
     },
     {
