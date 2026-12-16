@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16 09:05 (UTC+8)",
+  "updated_at": "2026-12-16 10:37 (UTC+8)",
   "meetings": [
     {
       "id": "SA_LATEST",
@@ -14,6 +14,22 @@
       ],
       "item_count": 31,
       "last_synced_at": "2026-12-16 09:05 (UTC+8)",
+      "managed_by": "github_actions",
+      "experimental": true
+    },
+    {
+      "id": "SA6_LATEST",
+      "meeting_code": "SA6#050",
+      "wg_name": "SA6",
+      "start_date": "2026-11-16",
+      "end_date": "2026-11-20",
+      "location": "",
+      "file": "data/SA6_LATEST.json",
+      "source_files": [
+        "S6-265002_r03_Agenda_after_Tdoc_allocation_v8.zip"
+      ],
+      "item_count": 61,
+      "last_synced_at": "2026-12-16 10:37 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
@@ -56,7 +72,7 @@
       "wg_name": "RAN",
       "start_date": "",
       "end_date": "",
-      "location": "3GPP FTP Auto",
+      "location": "",
       "file": "data/RAN_LATEST.json",
       "source_files": [
         "agenda.csv"
