@@ -1,164 +1,164 @@
 {
-  "updated_at": "2026-12-16 16:15 (UTC+8)",
+  "updated_at": "2026-12-16 16:31 (UTC+8)",
   "meetings": [
     {
-      "id": "SA_LATEST",
+      "id": "SA_114",
       "meeting_code": "SA#114",
       "wg_name": "SA",
       "start_date": "2026-12-08",
       "end_date": "2026-12-11",
       "location": "Boston",
-      "file": "data/SA_LATEST.json",
+      "file": "data/SA_114.json",
       "source_files": [
         "SP-26xxxx_SA114_Agenda_v2.zip"
       ],
-      "item_count": 17,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
+      "item_count": 15,
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "CT_LATEST",
+      "id": "CT_114",
       "meeting_code": "CT#114",
       "wg_name": "CT",
       "start_date": "2026-12-07",
       "end_date": "2026-12-08",
       "location": "Boston",
-      "file": "data/CT_LATEST.json",
+      "file": "data/CT_114.json",
       "source_files": [
         "CP-263006.zip"
       ],
       "item_count": 393,
-      "last_synced_at": "2026-12-16 16:14 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:30 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "SA6_LATEST",
+      "id": "SA6_76",
       "meeting_code": "SA6#76",
       "wg_name": "SA6",
       "start_date": "2026-11-16",
       "end_date": "2026-11-20",
       "location": "Calgary",
-      "file": "data/SA6_LATEST.json",
+      "file": "data/SA6_76.json",
       "source_files": [
         "S6-265004_Agenda_at_end-of-meeting_v46.docx"
       ],
       "item_count": 61,
-      "last_synced_at": "2026-12-16 16:14 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:30 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "SA4_LATEST",
+      "id": "SA4_138",
       "meeting_code": "SA4#138",
       "wg_name": "SA4",
       "start_date": "2026-11-16",
       "end_date": "2026-11-20",
       "location": "Calgary",
-      "file": "data/SA4_LATEST.json",
+      "file": "data/SA4_138.json",
       "source_files": [
         "S4-261859 Proposed meeting schedule for SA4#138-v2.xlsx"
       ],
       "item_count": 170,
-      "last_synced_at": "2026-12-16 16:14 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:30 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "SA2_LATEST",
+      "id": "SA2_261nnnn",
       "meeting_code": "SA2#261nnnn",
       "wg_name": "SA2",
       "start_date": "2026-11-16",
       "end_date": "2026-11-20",
       "location": "Calgary",
-      "file": "data/SA2_LATEST.json",
+      "file": "data/SA2_261nnnn.json",
       "source_files": [
         "S2-261nnnn_SA2-178-Session Plan.zip"
       ],
-      "item_count": 95,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
+      "item_count": 80,
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "RAN4_LATEST",
+      "id": "RAN4_121",
       "meeting_code": "RAN4#121",
       "wg_name": "RAN4",
       "start_date": "2026-11-16",
       "end_date": "2026-11-20",
       "location": "Calgary, Canada",
-      "file": "data/RAN4_LATEST.json",
+      "file": "data/RAN4_121.json",
       "source_files": [
         "RAN4_121_meeting_schedule_v11_after_THU.pptx"
       ],
       "item_count": 89,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "RAN3_LATEST",
+      "id": "RAN3_134",
       "meeting_code": "RAN3#134",
       "wg_name": "RAN3",
       "start_date": "2026-11-16",
       "end_date": "2026-11-20",
       "location": "Calgary, Canada",
-      "file": "data/RAN3_LATEST.json",
+      "file": "data/RAN3_134.json",
       "source_files": [
         "RAN3_134_agenda_20261120_EOM.docx",
         "RAN3 offline discussion_ver_06.xlsx"
       ],
       "item_count": 99,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
     {
-      "id": "SA5_LATEST",
+      "id": "SA1_115",
+      "meeting_code": "SA1#115",
+      "wg_name": "SA1",
+      "start_date": "2026-08-24",
+      "end_date": "2026-08-28",
+      "location": "Prague",
+      "file": "data/SA1_115.json",
+      "source_files": [
+        "Agenda for SA1#115_Friday_1550_END_OF_MEETING.docx"
+      ],
+      "item_count": 24,
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
+      "managed_by": "github_actions",
+      "experimental": true
+    },
+    {
+      "id": "SA5_170TimePlan",
       "meeting_code": "SA5#170TimePlan",
       "wg_name": "SA5",
       "start_date": "",
       "end_date": "",
       "location": "",
-      "file": "data/SA5_LATEST.json",
+      "file": "data/SA5_170TimePlan.json",
       "source_files": [
         "S5-264903rev3 SA5#170TimePlan.docx"
       ],
       "item_count": 97,
-      "last_synced_at": "2026-12-16 16:14 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:30 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": false
     },
     {
-      "id": "RAN5_SIG_LATEST",
+      "id": "RAN5_113_SIG",
       "meeting_code": "RAN5#113 (SIG)",
       "wg_name": "RAN5",
       "start_date": "",
       "end_date": "",
       "location": "",
-      "file": "data/RAN5_SIG_LATEST.json",
+      "file": "data/RAN5_113_SIG.json",
       "source_files": [
         "RAN5#113 SIG Timetable v3.pptx"
       ],
       "item_count": 42,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
-      "managed_by": "github_actions",
-      "experimental": false
-    },
-    {
-      "id": "RAN2_LATEST",
-      "meeting_code": "RAN2#136",
-      "wg_name": "RAN2",
-      "start_date": "",
-      "end_date": "",
-      "location": "",
-      "file": "data/RAN2_LATEST.json",
-      "source_files": [
-        "R2_136_Schedule_v12.docx"
-      ],
-      "item_count": 57,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": false
     },
@@ -171,43 +171,42 @@
       "location": "",
       "file": "data/RAN2_136.json",
       "source_files": [
-        "3GPP Hub 管理员发布"
+        "R2_136_Schedule_v12.docx"
       ],
-      "item_count": 60,
-      "last_synced_at": "2026-12-15 10:07 (UTC+8)",
-      "managed_by": "hub_push",
-      "is_experimental": true,
+      "item_count": 83,
+      "last_synced_at": "2026-12-16 16:29 (UTC+8)",
+      "managed_by": "github_actions",
       "experimental": false
     },
     {
-      "id": "RAN1_LATEST",
+      "id": "RAN1_127",
       "meeting_code": "RAN1#127",
       "wg_name": "RAN1",
       "start_date": "",
       "end_date": "",
       "location": "",
-      "file": "data/RAN1_LATEST.json",
+      "file": "data/RAN1_127.json",
       "source_files": [
         "RAN1#127 online and offline schedules - v04.docx"
       ],
       "item_count": 106,
-      "last_synced_at": "2026-12-16 16:13 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:28 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": false
     },
     {
-      "id": "RAN_LATEST",
+      "id": "RAN_114",
       "meeting_code": "RAN#114",
       "wg_name": "RAN",
       "start_date": "",
       "end_date": "",
       "location": "",
-      "file": "data/RAN_LATEST.json",
+      "file": "data/RAN_114.json",
       "source_files": [
         "RAN#114 time plan v08.zip"
       ],
       "item_count": 33,
-      "last_synced_at": "2026-12-16 16:12 (UTC+8)",
+      "last_synced_at": "2026-12-16 16:28 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": false
     }
