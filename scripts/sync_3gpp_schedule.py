@@ -390,6 +390,57 @@ def _meeting_code_seq_key(code: str) -> Tuple[int, int, str]:
     return (num, 1 if sfx else 0, sfx)
 
 
+
+def canonical_meeting_id(meeting_code: str, fallback_id: str = "MEETING") -> str:
+    """生成与本地 3GPP Hub 完全一致的规范会议 ID（如 'RAN2#136' -> 'RAN2_136', 'RAN5#113 (RF)' -> 'RAN5_113_RF'）"""
+    raw = str(meeting_code or "").strip()
+    if not raw or "(latest)" in raw.lower() or "(plenary latest)" in raw.lower():
+        return re.sub(r"[^\w\-]+", "_", str(fallback_id or "MEETING")).strip("_") or "MEETING"
+    cid = re.sub(r"[^\w\-]+", "_", raw).strip("_")
+    return cid or re.sub(r"[^\w\-]+", "_", str(fallback_id or "MEETING")).strip("_") or "MEETING"
+
+
+def _entry_group_key(entry: Dict[str, Any]) -> str:
+    """按工作组（含 RAN5 RF / SIG 子组）划分独立保留窗口"""
+    wg = str(entry.get("wg_name") or "").strip().upper()
+    mc = str(entry.get("meeting_code") or entry.get("id") or "").upper()
+    if not wg:
+        m = re.match(r"^(RAN[1-6]?|SA[1-6]?|CT[1-6]?)\b", re.sub(r"[#_\-]", " ", mc))
+        wg = m.group(1) if m else "OTHER"
+    if wg == "RAN5":
+        if "(RF)" in mc or "_RF" in mc or " RF" in mc:
+            return "RAN5_RF"
+        if "(SIG)" in mc or "_SIG" in mc or " SIG" in mc:
+            return "RAN5_SIG"
+    return wg
+
+
+def _entry_dedup_key(entry: Dict[str, Any]) -> str:
+    """同一工作组/子组下的同一届会议归一化去重键（合并 Hub 手动推送与 GitHub 自动同步）"""
+    grp = _entry_group_key(entry)
+    mc = str(entry.get("meeting_code") or entry.get("id") or "")
+    norm = _normalize_meeting_code_key(mc)
+    return f"{grp}::{norm}"
+
+
+def _classify_entry_phase(entry: Dict[str, Any], today_ymd: str) -> str:
+    """返回 'live' | 'upcoming' | 'ended'"""
+    start_d = str(entry.get("start_date") or "").strip()
+    end_d = str(entry.get("end_date") or "").strip()
+    if start_d and not end_d and re.match(r"^20\d{2}-\d{2}-\d{2}$", start_d):
+        try:
+            end_d = (datetime.strptime(start_d, "%Y-%m-%d") + timedelta(days=4)).strftime("%Y-%m-%d")
+        except ValueError:
+            end_d = start_d
+    if re.match(r"^20\d{2}-\d{2}-\d{2}$", start_d) and re.match(r"^20\d{2}-\d{2}-\d{2}$", end_d):
+        if start_d <= today_ymd <= end_d:
+            return "live"
+        if today_ymd < start_d:
+            return "upcoming"
+        return "ended"
+    return "ended"
+
+
 def _extract_location_from_dirname(dirname: str) -> str:
     """从归档目录名提取城市提示（如 TSGS_114_Boston_2026-12 -> Boston，TSGS6_076_Calgary -> Calgary）"""
     m = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]\d+[a-z]*[-_]([A-Za-z][A-Za-z\s\-]{2,24})(?:[-_]20\d{2}|$)", str(dirname or ""), re.IGNORECASE)
@@ -799,18 +850,24 @@ def adaptive_probe_subdirs(sess: requests.Session, root_url: str, existing_urls:
     return found
 
 
-def discover_candidate_files(
+def discover_meetings_for_wg(
     sess: requests.Session,
     mt_cfg: Dict[str, Any],
     default_keywords: List[str],
-) -> Tuple[List[Dict[str, str]], str, Dict[str, str]]:
+    max_meetings: int = 3,
+) -> List[Tuple[List[Dict[str, str]], str, Dict[str, str]]]:
+    """
+    扫描实时目录 + 归档目录（回溯前 6 个目录，自动跳过未来预填空壳），
+    按届次号分组隔离，返回最多 max_meetings 场不同的有效会议（覆盖 最近已结束 + 进行中 + 即将召开）。
+    """
     keywords = [k.lower() for k in (mt_cfg.get("keywords") or default_keywords)]
     excludes = [k.lower() for k in (mt_cfg.get("exclude_keywords") or ["agenda.csv"])]
     tdoc_regexes = [re.compile(p, re.IGNORECASE) for p in (mt_cfg.get("tdoc_regex_patterns") or [])]
 
     wg_name = str(mt_cfg.get("wg_name") or "").strip().upper()
     detected_code = mt_cfg.get("meeting_code") or ""
-    guide_meta: Dict[str, str] = {"start_date": "", "end_date": "", "location": ""}
+    guide_meta_by_seq: Dict[Tuple[int, int, str], Dict[str, str]] = {}
+    default_guide_meta: Dict[str, str] = {"start_date": "", "end_date": "", "location": ""}
 
     live_sub_dirs = mt_cfg.get("live_sub_dirs") or mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
     archive_sub_dirs = mt_cfg.get("archive_sub_dirs") or mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
@@ -855,9 +912,16 @@ def discover_candidate_files(
                         if gh.get("meeting_code"):
                             detected_code = gh["meeting_code"]
                         gm = gh.get("meta") or {}
+                        g_seq = _meeting_code_seq_key(gh.get("meeting_code") or detected_code)
+                        if g_seq[0] > 0:
+                            guide_meta_by_seq[g_seq] = {
+                                "start_date": gm.get("start_date", ""),
+                                "end_date": gm.get("end_date", ""),
+                                "location": gm.get("location", ""),
+                            }
                         for mk in ("start_date", "end_date", "location"):
-                            if gm.get(mk) and not guide_meta[mk]:
-                                guide_meta[mk] = gm[mk]
+                            if gm.get(mk) and not default_guide_meta[mk]:
+                                default_guide_meta[mk] = gm[mk]
                 except Exception as ex:
                     print(f"  [WARN] 读取指引幻灯片失败 {gf['name']}: {ex}")
 
@@ -944,7 +1008,7 @@ def discover_candidate_files(
             scanned_dir_count += len(probed_live)
             _scan_url_list(probed_live, candidates, seen_urls, dir_meeting_code=detected_code)
 
-    # 2. 扫描正式归档目录：按届次号降序回溯前 6 个目录，自动跳过未来预填空目录！
+    # 2. 扫描正式归档目录：按届次号降序回溯前 6 个目录，跳过未来预填空目录，收集最多 max_meetings 个有效届次
     if mt_cfg.get("auto_latest"):
         pat = re.compile(mt_cfg.get("folder_pattern") or r"^(?:TSG)?[A-Z0-9]+[-_]\d+", re.IGNORECASE)
         for parent_u in (mt_cfg.get("ftp_parent_urls") or []):
@@ -955,6 +1019,7 @@ def discover_candidate_files(
                     continue
                 dirs.sort(key=lambda e: meeting_dir_sort_key(e["name"]), reverse=True)
                 skipped_empty: List[str] = []
+                valid_dirs_hit = 0
                 for cand_dir in dirs[:6]:
                     m_num = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]0*(\d+[a-z]*)(?:[-_]|$)", cand_dir["name"], re.IGNORECASE)
                     dir_code = f"{wg_name}#{m_num.group(1)}" if (m_num and wg_name) else detected_code
@@ -968,11 +1033,13 @@ def discover_candidate_files(
                             scanned_dir_count += len(p_arch)
                             got = _scan_url_list(p_arch, candidates, seen_urls, dir_meeting_code=dir_code, dir_city=dir_city)
                     if got > 0:
-                        if skipped_empty:
-                            print(f"  [SKIP-EMPTY] {mt_cfg.get('id')}: 自动跳过 {len(skipped_empty)} 个未来预填空目录 {skipped_empty} -> 命中 {cand_dir['name']}")
-                        break
+                        valid_dirs_hit += 1
+                        if valid_dirs_hit >= max_meetings:
+                            break
                     else:
                         skipped_empty.append(cand_dir["name"])
+                if skipped_empty:
+                    print(f"  [SKIP-EMPTY] {mt_cfg.get('id')}: 自动跳过 {len(skipped_empty)} 个预填空目录 {skipped_empty[:4]}")
             except Exception as ex:
                 print(f"  [WARN] 探测父目录失败 {eff_parent}: {ex}")
     else:
@@ -981,50 +1048,50 @@ def discover_candidate_files(
         _scan_url_list(manual_urls, candidates, seen_urls, dir_meeting_code=detected_code)
 
     if not candidates:
-        return [], detected_code, guide_meta
+        return []
 
-    # 3. 按届次号严格隔离：取包含有效 Schedule 文件的最高届次，杜绝旧届次 v12 覆盖新届次 v01
+    # 3. 按届次号分组，取前 max_meetings 个最新有效届次，每届独立挑选 online/offline 最高版本
     by_seq: Dict[Tuple[int, int, str], List[Dict[str, str]]] = defaultdict(list)
     for c in candidates:
         sk = _meeting_code_seq_key(c.get("meeting_code") or "")
         by_seq[sk].append(c)
 
-    best_seq = max(by_seq.keys())
-    seq_candidates = by_seq[best_seq]
-    if len(by_seq) > 1:
-        other_seqs = [f"#{k[0]}{k[2]}" for k in sorted(by_seq.keys(), reverse=True) if k != best_seq and k[0] > 0]
-        if other_seqs and best_seq[0] > 0:
-            print(f"  [ISOLATE] {mt_cfg.get('id')}: 选中最新有效届次 #{best_seq[0]}{best_seq[2]}（已隔离旧届次 {other_seqs}）")
-
-    buckets: Dict[str, List[Dict[str, str]]] = {}
-    for c in seq_candidates:
-        b = classify_schedule_bucket(c["name"])
-        buckets.setdefault(b, []).append(c)
-
-    picked: List[Dict[str, str]] = []
-    for b_name in ("online", "offline"):
-        lst = buckets.get(b_name) or []
-        if not lst:
-            continue
-        lst.sort(key=lambda x: version_rank(x["name"], x.get("date_str", "")), reverse=True)
-        top = dict(lst[0])
-        top["bucket"] = b_name
-        picked.append(top)
-
-    if picked:
-        if picked[0].get("meeting_code"):
-            detected_code = picked[0]["meeting_code"]
-        elif wg_name:
-            detected_code = _infer_meeting_code_from_filename(picked[0]["name"], wg_name, detected_code)
-        if not guide_meta.get("location") and picked[0].get("dir_city"):
-            guide_meta["location"] = picked[0]["dir_city"]
-
+    sorted_seqs = sorted(by_seq.keys(), reverse=True)[:max_meetings]
+    results: List[Tuple[List[Dict[str, str]], str, Dict[str, str]]] = []
     suffix = str(mt_cfg.get("meeting_code_suffix") or "")
-    if suffix and detected_code and not detected_code.endswith(suffix):
-        detected_code = f"{detected_code}{suffix}"
 
-    print(f"  [PICK] {mt_cfg.get('id')}: 扫描 {scanned_dir_count} 个目录，命中 {len(candidates)} 个候选，选中 {[p['name'] for p in picked]}")
-    return picked, detected_code, guide_meta
+    for sk in sorted_seqs:
+        seq_cands = by_seq[sk]
+        buckets: Dict[str, List[Dict[str, str]]] = {}
+        for c in seq_cands:
+            b = classify_schedule_bucket(c["name"])
+            buckets.setdefault(b, []).append(c)
+        picked: List[Dict[str, str]] = []
+        for b_name in ("online", "offline"):
+            lst = buckets.get(b_name) or []
+            if not lst:
+                continue
+            lst.sort(key=lambda x: version_rank(x["name"], x.get("date_str", "")), reverse=True)
+            top = dict(lst[0])
+            top["bucket"] = b_name
+            picked.append(top)
+        if not picked:
+            continue
+
+        m_code = picked[0].get("meeting_code") or detected_code
+        if not m_code and wg_name:
+            m_code = _infer_meeting_code_from_filename(picked[0]["name"], wg_name, detected_code)
+        if suffix and m_code and not m_code.endswith(suffix):
+            m_code = f"{m_code}{suffix}"
+
+        g_meta = dict(guide_meta_by_seq.get(sk) or (default_guide_meta if sk == sorted_seqs[0] else {"start_date": "", "end_date": "", "location": ""}))
+        if not g_meta.get("location") and picked[0].get("dir_city"):
+            g_meta["location"] = picked[0]["dir_city"]
+
+        results.append((picked, m_code, g_meta))
+
+    print(f"  [PICK] {mt_cfg.get('id')}: 扫描 {scanned_dir_count} 个目录，命中 {len(candidates)} 个候选，产出 {len(results)} 场有效会议 {[r[1] for r in results]}")
+    return results
 
 
 def _decode_zip_name(zi: zipfile.ZipInfo) -> str:
@@ -2017,14 +2084,16 @@ def content_signature(items: List[Dict[str, Any]]) -> str:
     return hashlib.sha256(json.dumps(core, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
-def sync_one_meeting(
+def sync_discovered_meeting(
     sess: requests.Session,
     mt_cfg: Dict[str, Any],
-    default_keywords: List[str],
+    picked_files: List[Dict[str, str]],
+    detected_code: str,
+    guide_meta: Dict[str, str],
     force: bool = False,
     cal_map: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> Optional[Dict[str, Any]]:
-    mt_id = re.sub(r"[^\w\-]+", "_", str(mt_cfg.get("id") or mt_cfg.get("meeting_code") or "MEETING"))
+    mt_id = canonical_meeting_id(detected_code, fallback_id=mt_cfg.get("id") or "MEETING")
     out_file = DATA_DIR / f"{mt_id}.json"
 
     old_payload: Dict[str, Any] = {}
@@ -2035,37 +2104,19 @@ def sync_one_meeting(
             old_payload = {}
     old_mt = old_payload.get("meeting") if isinstance(old_payload.get("meeting"), dict) else {}
 
-    eff_start = str(mt_cfg.get("start_date") or old_mt.get("start_date") or "").strip()
-    eff_end = str(mt_cfg.get("end_date") or old_mt.get("end_date") or "").strip()
-    eff_loc = str(mt_cfg.get("location") or old_mt.get("location") or "").strip()
+    cal_meta = lookup_calendar_meta(cal_map or {}, mt_cfg.get("wg_name", ""), detected_code)
+    eff_start = str(mt_cfg.get("start_date") or cal_meta.get("start_date") or guide_meta.get("start_date") or old_mt.get("start_date") or "").strip()
+    eff_end = str(mt_cfg.get("end_date") or cal_meta.get("end_date") or guide_meta.get("end_date") or old_mt.get("end_date") or "").strip()
+    eff_loc = str(mt_cfg.get("location") or cal_meta.get("location") or guide_meta.get("location") or old_mt.get("location") or "").strip()
     if eff_loc == "3GPP FTP Auto":
         eff_loc = ""
-
-    picked_files, detected_code, guide_meta = discover_candidate_files(sess, mt_cfg, default_keywords)
-    if not picked_files:
-        print(f"  [SKIP] {mt_id}: 未在目标 3GPP FTP 目录找到匹配 Schedule 文件（保留现有数据）")
-        if old_payload:
-            return {
-                "id": mt_id,
-                "meeting_code": old_mt.get("meeting_code") or mt_cfg.get("meeting_code") or mt_id,
-                "wg_name": old_mt.get("wg_name") or mt_cfg.get("wg_name", ""),
-                "start_date": eff_start,
-                "end_date": eff_end,
-                "location": eff_loc,
-                "file": f"data/{mt_id}.json",
-                "source_files": old_payload.get("source_files", []),
-                "item_count": len(old_payload.get("items", [])),
-                "last_synced_at": old_payload.get("last_synced_at", ""),
-                "managed_by": "github_actions",
-            }
-        return None
 
     source_sig = "|".join(f"{f['name']}@{f.get('date_str','')}" for f in picked_files)
     if not force and old_payload.get("source_sig") == source_sig and old_payload.get("items"):
         print(f"  [UNCHANGED] {mt_id}: 源文件未变 ({source_sig})，跳过下载解析")
         return {
             "id": mt_id,
-            "meeting_code": old_mt.get("meeting_code") or detected_code or mt_id,
+            "meeting_code": detected_code or old_mt.get("meeting_code") or mt_id,
             "wg_name": mt_cfg.get("wg_name", ""),
             "start_date": eff_start,
             "end_date": eff_end,
@@ -2077,8 +2128,7 @@ def sync_one_meeting(
             "managed_by": "github_actions",
         }
 
-    # 重新抓取时优先顺序：手动配置 > 3GPP 官方日历 > 指引幻灯片 > 文档抬头 > 日程条目反推
-    cal_meta = lookup_calendar_meta(cal_map or {}, mt_cfg.get("wg_name", ""), detected_code)
+    # 重新抓取时以 配置 > 官方日历 > 指引幻灯片 > 文档抬头 优先
     eff_start = str(mt_cfg.get("start_date") or cal_meta.get("start_date") or guide_meta.get("start_date") or "").strip()
     eff_end = str(mt_cfg.get("end_date") or cal_meta.get("end_date") or guide_meta.get("end_date") or "").strip()
     eff_loc = str(mt_cfg.get("location") or cal_meta.get("location") or guide_meta.get("location") or "").strip()
@@ -2111,7 +2161,6 @@ def sync_one_meeting(
         source_names.append(f["name"])
         source_urls.append(f["url"])
 
-    # 若日程条目中提取到了具体 YYYY-MM-DD 日期，反推整场会议的 start_date / end_date，并回填无日期的 Mon~Fri 条目
     item_dates = sorted({it["schedule_date"] for it in parsed_all if re.match(r"^20\d{2}-\d{2}-\d{2}$", str(it.get("schedule_date") or ""))})
     if item_dates:
         if not eff_start:
@@ -2129,7 +2178,7 @@ def sync_one_meeting(
 
     parsed_all = dedupe_items(parsed_all)
     if not parsed_all:
-        print(f"  [WARN] {mt_id}: 文件下载成功但解析出 0 条有效日程，保留旧版以防误清")
+        print(f"  [WARN] {mt_id}: 文件下载成功但解析出 0 条有效日程，跳过写入")
         return None
 
     merged_items, diff_stats = compute_diff_merge(old_payload.get("items", []), parsed_all)
@@ -2144,7 +2193,7 @@ def sync_one_meeting(
             "schema_version": 1,
             "meeting": {
                 "id": mt_id,
-                "meeting_code": detected_code or mt_cfg.get("meeting_code") or mt_id,
+                "meeting_code": detected_code or mt_id,
                 "wg_name": mt_cfg.get("wg_name", ""),
                 "start_date": eff_start,
                 "end_date": eff_end,
@@ -2164,7 +2213,7 @@ def sync_one_meeting(
 
     return {
         "id": mt_id,
-        "meeting_code": detected_code or mt_cfg.get("meeting_code") or mt_id,
+        "meeting_code": detected_code or mt_id,
         "wg_name": mt_cfg.get("wg_name", ""),
         "start_date": eff_start,
         "end_date": eff_end,
@@ -2175,6 +2224,30 @@ def sync_one_meeting(
         "last_synced_at": ts_now if (force or new_hash != old_hash) else old_payload.get("last_synced_at", ts_now),
         "managed_by": "github_actions",
     }
+
+
+def sync_wg_config(
+    sess: requests.Session,
+    mt_cfg: Dict[str, Any],
+    default_keywords: List[str],
+    force: bool = False,
+    cal_map: Optional[Dict[str, Dict[str, str]]] = None,
+) -> List[Dict[str, Any]]:
+    discovered = discover_meetings_for_wg(sess, mt_cfg, default_keywords, max_meetings=3)
+    if not discovered:
+        print(f"  [SKIP] {mt_cfg.get('id')}: 未在目标 3GPP FTP 目录找到匹配 Schedule 文件")
+        return []
+    out: List[Dict[str, Any]] = []
+    for picked_files, detected_code, guide_meta in discovered:
+        try:
+            entry = sync_discovered_meeting(
+                sess, mt_cfg, picked_files, detected_code, guide_meta, force=force, cal_map=cal_map
+            )
+            if entry:
+                out.append(entry)
+        except Exception as ex:
+            print(f"  [ERROR] {detected_code} 同步异常: {ex}")
+    return out
 
 
 def _apply_auto_experimental(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -2207,19 +2280,103 @@ def _apply_auto_experimental(entry: Dict[str, Any]) -> Dict[str, Any]:
     return entry
 
 
-def update_manifest(synced_entries: List[Dict[str, Any]]) -> None:
-    existing_other: List[Dict[str, Any]] = []
-    synced_ids = {e["id"] for e in synced_entries}
+def update_manifest(synced_entries: List[Dict[str, Any]], today_ymd: str = "") -> None:
+    """
+    统一合并 GitHub 自动同步与本地 Hub 推送的全部会议：
+      1) 按 (工作组/子组, 规范会议号) 强去重，同一会议绝不重复显示两份（自动清理旧的 *_LATEST.json 或重复文件）
+      2) 每组严格执行滑动窗口保留策略：最多保留「最近 1 场 Ended + 当前 Live + 最近 1 场 Upcoming」
+      3) 超出窗口的过期/远期会议统一由 GitHub 端自动下线并删除对应 data/*.json（无需等 Hub 手动下线）
+    """
+    if not today_ymd:
+        today_ymd = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+
+    existing_entries: List[Dict[str, Any]] = []
     if MANIFEST_PATH.is_file():
         try:
             old_m = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
             for item in old_m.get("meetings", []):
-                if item.get("id") not in synced_ids and (ROOT_DIR / item.get("file", "")).is_file():
-                    existing_other.append(item)
+                if (ROOT_DIR / item.get("file", "")).is_file():
+                    existing_entries.append(item)
         except Exception:
             pass
 
-    all_entries = [_apply_auto_experimental(e) for e in (synced_entries + existing_other)]
+    # 1. 合并并按 (group_key, normalized_meeting_code) 去重（本次新同步的优先，其次非 _LATEST 规范 ID 优先，其次更新时间最新）
+    dedup_map: Dict[str, Dict[str, Any]] = {}
+    discarded_files: set = set()
+
+    def _entry_priority(e: Dict[str, Any], is_fresh: bool) -> Tuple[int, int, str, int]:
+        not_legacy_latest = 0 if str(e.get("id") or "").endswith("_LATEST") else 1
+        return (1 if is_fresh else 0, not_legacy_latest, str(e.get("last_synced_at") or ""), int(e.get("item_count") or 0))
+
+    tagged_all: List[Tuple[Dict[str, Any], bool]] = (
+        [(e, True) for e in synced_entries] + [(e, False) for e in existing_entries]
+    )
+    for ent, is_fresh in tagged_all:
+        dk = _entry_dedup_key(ent)
+        prev = dedup_map.get(dk)
+        if prev is None:
+            dedup_map[dk] = ent
+        else:
+            prev_is_fresh = prev in synced_entries
+            if _entry_priority(ent, is_fresh) > _entry_priority(prev, prev_is_fresh):
+                if prev.get("file") and prev.get("file") != ent.get("file"):
+                    discarded_files.add(prev["file"])
+                dedup_map[dk] = ent
+            else:
+                if ent.get("file") and ent.get("file") != prev.get("file"):
+                    discarded_files.add(ent["file"])
+
+    # 2. 按工作组/子组应用滑动窗口：每组保留 [全部 Live] + [最近 1 场 Upcoming] + [最近 1 场 Ended]
+    by_group: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for ent in dedup_map.values():
+        by_group[_entry_group_key(ent)].append(ent)
+
+    kept_entries: List[Dict[str, Any]] = []
+    pruned_names: List[str] = []
+
+    for grp, grp_list in by_group.items():
+        lives: List[Dict[str, Any]] = []
+        upcomings: List[Dict[str, Any]] = []
+        endeds: List[Dict[str, Any]] = []
+        for ent in grp_list:
+            ph = _classify_entry_phase(ent, today_ymd)
+            if ph == "live":
+                lives.append(ent)
+            elif ph == "upcoming":
+                upcomings.append(ent)
+            else:
+                endeds.append(ent)
+
+        # Upcoming 按开始日期升序取最近 1 场；Ended 按结束日期/届次降序取最近 1 场
+        upcomings.sort(key=lambda x: (x.get("start_date") or "9999-99-99", _meeting_code_seq_key(x.get("meeting_code") or "")))
+        endeds.sort(key=lambda x: (x.get("end_date") or x.get("start_date") or "0000-00-00", _meeting_code_seq_key(x.get("meeting_code") or "")), reverse=True)
+
+        keep_grp = lives + upcomings[:1] + endeds[:1]
+        keep_ids = {x.get("id") for x in keep_grp}
+        kept_entries.extend(keep_grp)
+
+        for ent in grp_list:
+            if ent.get("id") not in keep_ids:
+                pruned_names.append(ent.get("meeting_code") or ent.get("id") or "")
+                if ent.get("file"):
+                    discarded_files.add(ent["file"])
+
+    # 3. 物理清理被去重或被滑动窗口淘汰的 data/*.json
+    kept_files = {e.get("file") for e in kept_entries if e.get("file")}
+    for rel_f in sorted(discarded_files):
+        if rel_f in kept_files:
+            continue
+        fp = ROOT_DIR / rel_f
+        if fp.is_file() and fp.parent.resolve() == DATA_DIR.resolve() and fp.name != "manifest.json":
+            try:
+                fp.unlink()
+                print(f"  [PRUNE] 已自动清理旧/重复日程文件: {rel_f}")
+            except Exception as ex:
+                print(f"  [WARN] 清理 {rel_f} 失败: {ex}")
+    if pruned_names:
+        print(f"[WINDOW] 滑动窗口淘汰 {len(pruned_names)} 场旧/远期会议: {pruned_names}")
+
+    all_entries = [_apply_auto_experimental(e) for e in kept_entries]
     all_entries.sort(key=lambda x: (x.get("start_date") or "0000-00-00", x.get("meeting_code") or ""), reverse=True)
 
     manifest = {"updated_at": now_bj_str(), "meetings": all_entries}
@@ -2233,7 +2390,7 @@ def update_manifest(synced_entries: List[Dict[str, Any]]) -> None:
             pass
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[MANIFEST] 已更新 {MANIFEST_PATH}（共 {len(all_entries)} 场会议）")
+    print(f"[MANIFEST] 已更新 {MANIFEST_PATH}（共 {len(all_entries)} 场会议，每组保留 1 Ended + Live + 1 Upcoming）")
 
 
 def main() -> int:
@@ -2275,9 +2432,9 @@ def main() -> int:
     for mt in meetings_list:
         print(f"=== 处理会议: {mt.get('meeting_code') or mt.get('id')} ===")
         try:
-            entry = sync_one_meeting(sess, mt, default_kws, force=args.force, cal_map=cal_map)
-            if entry:
-                synced.append(entry)
+            entries = sync_wg_config(sess, mt, default_kws, force=args.force, cal_map=cal_map)
+            if entries:
+                synced.extend(entries)
         except Exception as ex:
             print(f"  [ERROR] {mt.get('id')} 同步异常: {ex}")
 
