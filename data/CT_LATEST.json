@@ -6,17 +6,17 @@
     "wg_name": "CT",
     "start_date": "2026-12-07",
     "end_date": "2026-12-08",
-    "location": "Boston, USA",
+    "location": "Boston",
     "experimental": true
   },
-  "last_synced_at": "2026-12-16 15:28 (UTC+8)",
+  "last_synced_at": "2026-12-16 16:14 (UTC+8)",
   "source_files": [
     "CP-263006.zip"
   ],
   "source_urls": [
-    "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT/Inbox/CP-263006.zip"
+    "https://www.3gpp.org/ftp/tsg_ct/TSG_CT/CT_114_Boston-2026-12/Docs/CP-263006.zip"
   ],
-  "source_sig": "CP-263006.zip@2026/12/08 19:00",
+  "source_sig": "CP-263006.zip@2026/12/08 21:44",
   "content_hash": "7ebfc7fb32af63e8",
   "diff_stats": {
     "new": 0,

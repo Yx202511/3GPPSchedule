@@ -2,26 +2,26 @@
   "schema_version": 1,
   "meeting": {
     "id": "SA_LATEST",
-    "meeting_code": "SA#118",
+    "meeting_code": "SA#114",
     "wg_name": "SA",
     "start_date": "2026-12-08",
     "end_date": "2026-12-11",
-    "location": "Boston, USA",
+    "location": "Boston",
     "experimental": true
   },
-  "last_synced_at": "2026-12-16 15:27 (UTC+8)",
+  "last_synced_at": "2026-12-16 16:13 (UTC+8)",
   "source_files": [
-    "SP-261007_Agenda.zip"
+    "SP-26xxxx_SA114_Agenda_v2.zip"
   ],
   "source_urls": [
-    "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA/Agenda/SP-261007_Agenda.zip"
+    "https://www.3gpp.org/ftp/tsg_sa/TSG_SA/TSGS_114_Boston_2026-12/Agenda/SP-26xxxx_SA114_Agenda_v2.zip"
   ],
-  "source_sig": "SP-261007_Agenda.zip@2026/12/02",
-  "content_hash": "06db3957c877ca41",
+  "source_sig": "SP-26xxxx_SA114_Agenda_v2.zip@2026/11/19 20:59",
+  "content_hash": "fd5da5716476d341",
   "diff_stats": {
-    "new": 2,
+    "new": 0,
     "updated": 0,
-    "cancelled": 0
+    "cancelled": 2
   },
   "items": [
     {
@@ -109,10 +109,10 @@
       "agenda_item": "3.5",
       "topic": "Lunch\n[3.5: Technical vote, if necessary]",
       "chair_or_lead": "",
-      "status": "Normal",
+      "status": "Cancelled",
       "notes": "",
-      "change_flag": "NEW",
-      "prev_schedule_info": ""
+      "change_flag": "CANCELLED",
+      "prev_schedule_info": "Prev: 2026-12-09 Wed 12:30-14:00 · Main Room (removed)"
     },
     {
       "day_label": "Wed",
@@ -184,10 +184,10 @@
       "agenda_item": "3.5",
       "topic": "Lunch\n[3.5: Technical vote, if necessary]",
       "chair_or_lead": "",
-      "status": "Normal",
+      "status": "Cancelled",
       "notes": "",
-      "change_flag": "NEW",
-      "prev_schedule_info": ""
+      "change_flag": "CANCELLED",
+      "prev_schedule_info": "Prev: 2026-12-10 Thu 12:30-14:00 · Main Room (removed)"
     },
     {
       "day_label": "Thu",

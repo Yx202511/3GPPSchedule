@@ -8,17 +8,17 @@
     "end_date": "",
     "location": ""
   },
-  "last_synced_at": "2026-12-16 15:27 (UTC+8)",
+  "last_synced_at": "2026-12-16 16:12 (UTC+8)",
   "source_files": [
     "RAN#114 time plan v08.zip"
   ],
   "source_urls": [
-    "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN/Inbox/Chair/RAN%23114%20time%20plan%20v08.zip"
+    "https://www.3gpp.org/ftp/tsg_ran/TSG_RAN/TSGR_114/Invitation/RAN%23114%20time%20plan%20v08.zip"
   ],
-  "source_sig": "RAN#114 time plan v08.zip@2026/12/09 17:06",
+  "source_sig": "RAN#114 time plan v08.zip@2026/12/09 23:43",
   "content_hash": "6bb524d41c383cb3",
   "diff_stats": {
-    "new": 33,
+    "new": 0,
     "updated": 0,
     "cancelled": 0
   },

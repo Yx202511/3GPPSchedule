@@ -8,18 +8,18 @@
     "end_date": "",
     "location": ""
   },
-  "last_synced_at": "2026-12-16 15:27 (UTC+8)",
+  "last_synced_at": "2026-12-16 16:13 (UTC+8)",
   "source_files": [
     "R2_136_Schedule_v12.docx"
   ],
   "source_urls": [
-    "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/Agenda/R2_136_Schedule_v12.docx"
+    "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_136/Agenda/R2_136_Schedule_v12.docx"
   ],
-  "source_sig": "R2_136_Schedule_v12.docx@2026/11/20",
-  "content_hash": "dc7d206d72ce285f",
+  "source_sig": "R2_136_Schedule_v12.docx@2026/12/03 22:36",
+  "content_hash": "2fd61938a5e3444e",
   "diff_stats": {
     "new": 0,
-    "updated": 3,
+    "updated": 0,
     "cancelled": 0
   },
   "items": [
@@ -468,10 +468,10 @@
       "agenda_item": "",
       "topic": "1430-1530 [AT136][301][R20 IoT NTN] MAC open issues (vivo)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 14:30-16:30 · Brk 3 Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -678,10 +678,10 @@
       "agenda_item": "",
       "topic": "@1630-1700 [401] A-IoT offline (vivo)",
       "chair_or_lead": "ine",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 17:00-19:00 · Brk 2 Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -693,10 +693,10 @@
       "agenda_item": "",
       "topic": "1630-1730 [AT136][102][AI-MOB] (Ericsson)",
       "chair_or_lead": "Ericsson",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 17:00-19:00 · Brk 3 Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
