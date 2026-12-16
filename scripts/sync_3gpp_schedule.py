@@ -366,15 +366,16 @@ def _parse_cal_date_str(val: str) -> str:
 
 
 def _extract_meeting_key_from_row(name_text: str, group_text: str = "") -> str:
-    """从 CSV 的 Meeting/Name/Title 与 Group 列提取标准会议键（如 RAN2#136, SA#114, CT1#164）"""
-    # 优先单独解析 name_text，避免 group_text 拼接在 "3GPP..." 前误匹配到 3GPP 的数字 3
+    """从 CSV 的 TITLE/Meeting 与 Group 列提取标准会议键（兼容 3GPPRAN1#128 / 3GPPSA2#178-AH-e / 3GPP TSG RAN WG2 #136）"""
     for cand in (name_text.strip(), f"{group_text} {name_text}".strip()):
         if not cand:
             continue
-        # 1) 匹配 "3GPP TSG RAN WG2 #136" / "TSG SA #114" / "RAN2#136" / "CT1 #164" / "SA2-178" / "RAN2 #135bis"
+        # 剥离紧贴的 "3GPP" 前缀（如 "3GPPRAN1#128" -> "RAN1#128"，"3GPPSA2#178-AH-e" -> "SA2#178-AH-e"）
+        c_clean = re.sub(r"^(?:3GPP[\s\-_]*)+", "", cand, flags=re.IGNORECASE).strip()
+        # 1) 匹配 "TSG RAN WG2 #136" / "RAN1#128" / "SA2#178bis" / "CT1 #164" / "SA#114"
         m = re.search(
-            r"\b(?:TSG[\s\-_]*)?(RAN|SA|CT)(?:[\s\-_]*WG)?([1-6])?[\s\-_]*(?:Meeting[\s\-_]*)?(?:#|[-_]|(?:\s+#?))0*(\d{2,4}[a-z]*)\b",
-            cand,
+            r"\b(?:TSG[\s\-_]*)?(RAN|SA|CT)(?:[\s\-_]*WG)?([1-6])?[\s\-_]*(?:Meeting[\s\-_]*)?(?:#|[-_]|(?:\s+#?))0*(\d{2,4}(?:bis|ter|e)?)\b",
+            c_clean,
             re.IGNORECASE,
         )
         if m:
@@ -382,21 +383,20 @@ def _extract_meeting_key_from_row(name_text: str, group_text: str = "") -> str:
             return f"{wg}#{m.group(3).lower()}"
         # 2) 匹配紧凑型如 TSGR2_136 / R2-136 / S2#178 / C1_164
         m2 = re.search(
-            r"\b(?:TSG)?(R[1-6]?|S[1-6]?|C[1-6]?)[#_\-]0*(\d{2,4}[a-z]*)\b",
-            cand,
+            r"\b(?:TSG)?(R[1-6]?|S[1-6]?|C[1-6]?)[#_\-]0*(\d{2,4}(?:bis|ter|e)?)\b",
+            c_clean,
             re.IGNORECASE,
         )
         if m2:
             return _normalize_meeting_code_key(f"{m2.group(1)}#{m2.group(2)}")
-    # 3) 若 Meeting 列只有纯届次号（如 "#136" 或 "136"），结合 Group 列拼接
-    m_num = re.search(r"#?0*(\d{2,4}[a-z]*)\b", name_text.strip(), re.IGNORECASE)
+    m_num = re.search(r"#?0*(\d{2,4}(?:bis|ter|e)?)\b", name_text.strip(), re.IGNORECASE)
     if m_num and group_text.strip():
         return _normalize_meeting_code_key(f"{group_text.strip()}#{m_num.group(1)}")
     return ""
 
 
 def _parse_csv_calendar(csv_text: str) -> Dict[str, Dict[str, str]]:
-    """解析 3GPP Portal 导出的 meeting_calendar.csv（自动兼容逗号/分号分隔与常见表头命名）"""
+    """解析 3GPP Portal 导出的 meeting_calendar.csv（全面兼容 TITLE;TYPE;DATES;LOCATION;CTRY;STATUS 格式）"""
     txt = (csv_text or "").lstrip("\ufeff")
     if not txt.strip():
         return {}
@@ -420,19 +420,22 @@ def _parse_csv_calendar(csv_text: str) -> Dict[str, Dict[str, str]]:
                     return idx
         return -1
 
-    col_name = _find_col(("meeting", "meeting name", "name", "title", "subject", "code"))
+    col_name = _find_col(("title", "meeting", "meeting name", "name", "subject", "code"))
+    col_type = _find_col(("type",))
     col_group = _find_col(("group", "wg", "working group", "tsg", "committee"))
-    col_start = _find_col(("start date", "start", "from", "begin", "date"))
+    col_start = _find_col(("start date", "start", "from", "begin", "dates", "date"))
     col_end = _find_col(("end date", "end", "to", "until", "finish"))
     col_loc = _find_col(("location", "venue", "place"))
     col_city = _find_col(("city", "town"))
-    col_country = _find_col(("country",))
+    col_country = _find_col(("country", "ctry"))
     col_status = _find_col(("status", "state"))
 
     if col_name < 0 or col_start < 0:
         return {}
 
     out: Dict[str, Dict[str, str]] = {}
+    is_ordinary_map: Dict[str, bool] = {}
+
     for row in rows[1:]:
         if not row or not any(c.strip() for c in row):
             continue
@@ -446,28 +449,50 @@ def _parse_csv_calendar(csv_text: str) -> Dict[str, Dict[str, str]]:
 
         name_v = _get(col_name)
         grp_v = _get(col_group)
+        type_v = _get(col_type).upper()
+        # 跳过纯 Ad-Hoc/Workshop 误覆盖正式例会（如 3GPPSA2#178-AH-e 不应覆盖正式的 3GPPSA2#178）
+        is_ah = (type_v in ("AH", "WS")) or bool(re.search(r"(?:-AH\b|\(AH\)|-LI\b|SWG|Webinar|Workshop)", name_v, re.IGNORECASE))
+
         mt_key = _extract_meeting_key_from_row(name_v, grp_v)
         if not mt_key:
             continue
 
-        start_d = _parse_cal_date_str(_get(col_start))
+        raw_start_cell = _get(col_start)
+        raw_end_cell = _get(col_end) if (col_end >= 0 and col_end != col_start) else ""
+
+        # 支持合并区间列（如 "2027-01-25 09:00 - 2027-01-29 17:00"）
+        m_range = re.search(r"(20\d{2}[-/\.]\d{1,2}[-/\.]\d{1,2}).*?(?:[-–—~]|to).*?(20\d{2}[-/\.]\d{1,2}[-/\.]\d{1,2})", raw_start_cell, re.IGNORECASE)
+        if m_range:
+            start_d = _parse_cal_date_str(m_range.group(1))
+            end_d = _parse_cal_date_str(m_range.group(2)) or start_d
+        else:
+            start_d = _parse_cal_date_str(raw_start_cell)
+            end_d = _parse_cal_date_str(raw_end_cell) or start_d
+
         if not start_d:
             continue
-        end_d = _parse_cal_date_str(_get(col_end)) or start_d
         if end_d < start_d:
             end_d = start_d
 
         loc = _get(col_loc)
+        ctry = _get(col_country)
+        if ctry.lower() in ("null", "none", "n/a", "-"):
+            ctry = ""
         if not loc:
             city = _get(col_city)
-            country = _get(col_country)
-            loc = ", ".join(x for x in (city, country) if x)
+            loc = ", ".join(x for x in (city, ctry) if x)
+        elif ctry and ctry.lower() not in loc.lower() and loc.lower() != "online":
+            loc = f"{loc}, {ctry}"
 
+        # 若该会议键已存有正式例会（OR），不让 Ad-Hoc（AH）覆盖它
+        if mt_key in out and is_ordinary_map.get(mt_key) and is_ah:
+            continue
         out[mt_key] = {
             "start_date": start_d,
             "end_date": end_d,
             "location": loc,
         }
+        is_ordinary_map[mt_key] = not is_ah
     return out
 
 
