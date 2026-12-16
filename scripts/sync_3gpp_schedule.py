@@ -59,6 +59,8 @@ CONFIG_PATH = ROOT_DIR / "config" / "meetings.json"
 DATA_DIR = ROOT_DIR / "data"
 MANIFEST_PATH = DATA_DIR / "manifest.json"
 CALENDAR_CACHE_PATH = ROOT_DIR / "config" / "calendar_cache.json"
+CALENDAR_CSV_PATH = ROOT_DIR / "config" / "meeting_calendar.csv"
+CALENDAR_ICS_PATH = ROOT_DIR / "config" / "meeting_calendar.ics"
 
 ALLOWED_EXTS = (".docx", ".doc", ".xlsx", ".xlsm", ".csv", ".pptx", ".zip")
 WEEKDAY_MAP = {
@@ -321,9 +323,161 @@ def _parse_ics_calendar(ics_text: str) -> Dict[str, Dict[str, str]]:
     return out
 
 
+def _parse_cal_date_str(val: str) -> str:
+    """将 3GPP Portal CSV 中常见的日期格式归一为 YYYY-MM-DD"""
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    # YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD (可能带时间)
+    m = re.match(r"^(20\d{2})[-/\. ](\d{1,2})[-/\. ](\d{1,2})(?:\b|T|\s)", s)
+    if m:
+        try:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    # DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY (ETSI/3GPP 欧洲日期习惯)
+    m2 = re.match(r"^(\d{1,2})[-/\.](\d{1,2})[-/\.](20\d{2})(?:\b|\s)", s)
+    if m2:
+        a, b, yr = int(m2.group(1)), int(m2.group(2)), int(m2.group(3))
+        try:
+            # 若第一个数 > 12 必为日；否则优先按 DD/MM/YYYY（ETSI 标准）
+            if a > 12:
+                return datetime(yr, b, a).strftime("%Y-%m-%d")
+            elif b > 12:
+                return datetime(yr, a, b).strftime("%Y-%m-%d")
+            return datetime(yr, b, a).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    # DD-MMM-YYYY / DD MMM YYYY / MMM DD, YYYY
+    m3 = re.search(
+        r"\b(\d{1,2})[\-\s]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[\-\s,]+(20\d{2})\b|"
+        r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[\-\s]+(\d{1,2})[\-\s,]+(20\d{2})\b",
+        s,
+        re.IGNORECASE,
+    )
+    if m3:
+        try:
+            if m3.group(1):
+                return datetime(int(m3.group(3)), MONTH_MAP[m3.group(2).lower()[:3]], int(m3.group(1))).strftime("%Y-%m-%d")
+            return datetime(int(m3.group(6)), MONTH_MAP[m3.group(4).lower()[:3]], int(m3.group(5))).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return ""
+
+
+def _extract_meeting_key_from_row(name_text: str, group_text: str = "") -> str:
+    """从 CSV 的 Meeting/Name/Title 与 Group 列提取标准会议键（如 RAN2#136, SA#114, CT1#164）"""
+    # 优先单独解析 name_text，避免 group_text 拼接在 "3GPP..." 前误匹配到 3GPP 的数字 3
+    for cand in (name_text.strip(), f"{group_text} {name_text}".strip()):
+        if not cand:
+            continue
+        # 1) 匹配 "3GPP TSG RAN WG2 #136" / "TSG SA #114" / "RAN2#136" / "CT1 #164" / "SA2-178" / "RAN2 #135bis"
+        m = re.search(
+            r"\b(?:TSG[\s\-_]*)?(RAN|SA|CT)(?:[\s\-_]*WG)?([1-6])?[\s\-_]*(?:Meeting[\s\-_]*)?(?:#|[-_]|(?:\s+#?))0*(\d{2,4}[a-z]*)\b",
+            cand,
+            re.IGNORECASE,
+        )
+        if m:
+            wg = m.group(1).upper() + (m.group(2) or "")
+            return f"{wg}#{m.group(3).lower()}"
+        # 2) 匹配紧凑型如 TSGR2_136 / R2-136 / S2#178 / C1_164
+        m2 = re.search(
+            r"\b(?:TSG)?(R[1-6]?|S[1-6]?|C[1-6]?)[#_\-]0*(\d{2,4}[a-z]*)\b",
+            cand,
+            re.IGNORECASE,
+        )
+        if m2:
+            return _normalize_meeting_code_key(f"{m2.group(1)}#{m2.group(2)}")
+    # 3) 若 Meeting 列只有纯届次号（如 "#136" 或 "136"），结合 Group 列拼接
+    m_num = re.search(r"#?0*(\d{2,4}[a-z]*)\b", name_text.strip(), re.IGNORECASE)
+    if m_num and group_text.strip():
+        return _normalize_meeting_code_key(f"{group_text.strip()}#{m_num.group(1)}")
+    return ""
+
+
+def _parse_csv_calendar(csv_text: str) -> Dict[str, Dict[str, str]]:
+    """解析 3GPP Portal 导出的 meeting_calendar.csv（自动兼容逗号/分号分隔与常见表头命名）"""
+    txt = (csv_text or "").lstrip("\ufeff")
+    if not txt.strip():
+        return {}
+    first_line = txt.splitlines()[0]
+    delim = ";" if (first_line.count(";") > first_line.count(",")) else ","
+
+    rows = list(csv.reader(io.StringIO(txt), delimiter=delim))
+    if len(rows) < 2:
+        return {}
+
+    headers = [str(h or "").strip().lower() for h in rows[0]]
+
+    def _find_col(candidates: Tuple[str, ...]) -> int:
+        for kw in candidates:
+            for idx, h in enumerate(headers):
+                if h == kw:
+                    return idx
+        for kw in candidates:
+            for idx, h in enumerate(headers):
+                if kw in h:
+                    return idx
+        return -1
+
+    col_name = _find_col(("meeting", "meeting name", "name", "title", "subject", "code"))
+    col_group = _find_col(("group", "wg", "working group", "tsg", "committee"))
+    col_start = _find_col(("start date", "start", "from", "begin", "date"))
+    col_end = _find_col(("end date", "end", "to", "until", "finish"))
+    col_loc = _find_col(("location", "venue", "place"))
+    col_city = _find_col(("city", "town"))
+    col_country = _find_col(("country",))
+    col_status = _find_col(("status", "state"))
+
+    if col_name < 0 or col_start < 0:
+        return {}
+
+    out: Dict[str, Dict[str, str]] = {}
+    for row in rows[1:]:
+        if not row or not any(c.strip() for c in row):
+            continue
+
+        def _get(ci: int) -> str:
+            return row[ci].strip() if (0 <= ci < len(row)) else ""
+
+        st = _get(col_status).lower()
+        if st and ("cancel" in st or "postpon" in st):
+            continue
+
+        name_v = _get(col_name)
+        grp_v = _get(col_group)
+        mt_key = _extract_meeting_key_from_row(name_v, grp_v)
+        if not mt_key:
+            continue
+
+        start_d = _parse_cal_date_str(_get(col_start))
+        if not start_d:
+            continue
+        end_d = _parse_cal_date_str(_get(col_end)) or start_d
+        if end_d < start_d:
+            end_d = start_d
+
+        loc = _get(col_loc)
+        if not loc:
+            city = _get(col_city)
+            country = _get(col_country)
+            loc = ", ".join(x for x in (city, country) if x)
+
+        out[mt_key] = {
+            "start_date": start_d,
+            "end_date": end_d,
+            "location": loc,
+        }
+    return out
+
+
 def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, str]]:
-    """加载本地日历缓存并尝试联网拉取 3GPP 官方最新日历，合并后回写 config/calendar_cache.json"""
+    """
+    加载 3GPP 官方会议日历（优先级：config/meeting_calendar.csv > config/meeting_calendar.ics > 联网拉取 > config/calendar_cache.json）
+    """
     cal_map: Dict[str, Dict[str, str]] = {}
+
+    # 1. 先加载历史缓存作为底层兜底
     if CALENDAR_CACHE_PATH.is_file():
         try:
             raw_c = json.loads(CALENDAR_CACHE_PATH.read_text(encoding="utf-8"))
@@ -338,21 +492,49 @@ def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, s
         except Exception:
             pass
 
+    # 2. 尝试联网拉取在线 .ics（若可用则补充）
     fetched_cnt = 0
-    for url in OFFICIAL_CALENDAR_URLS:
-        try:
-            resp = sess.get(url, timeout=15)
-            if resp.status_code == 200 and "BEGIN:VEVENT" in resp.text:
-                parsed = _parse_ics_calendar(resp.text)
-                if parsed:
-                    cal_map.update(parsed)
-                    fetched_cnt = len(parsed)
-                    print(f"[CALENDAR] 从 3GPP 官方日历拉取 {fetched_cnt} 场会议会期 ({url})")
-                    break
-        except Exception:
-            continue
+    if not CALENDAR_CSV_PATH.is_file():
+        for url in OFFICIAL_CALENDAR_URLS:
+            try:
+                resp = sess.get(url, timeout=15)
+                if resp.status_code == 200 and "BEGIN:VEVENT" in resp.text:
+                    parsed = _parse_ics_calendar(resp.text)
+                    if parsed:
+                        cal_map.update(parsed)
+                        fetched_cnt = len(parsed)
+                        print(f"[CALENDAR] 从 3GPP 在线日历拉取 {fetched_cnt} 场会议会期 ({url})")
+                        break
+            except Exception:
+                continue
 
-    if fetched_cnt > 0:
+    # 3. 优先加载仓库内本地官方导出日历（config/meeting_calendar.ics 与 config/meeting_calendar.csv）
+    local_loaded = 0
+    if CALENDAR_ICS_PATH.is_file():
+        try:
+            ics_txt = CALENDAR_ICS_PATH.read_text(encoding="utf-8-sig", errors="replace")
+            parsed_ics = _parse_ics_calendar(ics_txt)
+            if parsed_ics:
+                cal_map.update(parsed_ics)
+                local_loaded += len(parsed_ics)
+                print(f"[CALENDAR] 已读取本地官方日历 {CALENDAR_ICS_PATH.name}（{len(parsed_ics)} 场会议）")
+        except Exception as ex:
+            print(f"[WARN] 解析 {CALENDAR_ICS_PATH} 失败: {ex}")
+
+    if CALENDAR_CSV_PATH.is_file():
+        try:
+            csv_txt = CALENDAR_CSV_PATH.read_text(encoding="utf-8-sig", errors="replace")
+            parsed_csv = _parse_csv_calendar(csv_txt)
+            if parsed_csv:
+                cal_map.update(parsed_csv)
+                local_loaded += len(parsed_csv)
+                print(f"[CALENDAR] 已读取本地官方日历 {CALENDAR_CSV_PATH.name}（{len(parsed_csv)} 场会议）")
+            else:
+                print(f"[WARN] 读取 {CALENDAR_CSV_PATH.name} 未解析出有效会议记录，请检查表头是否包含 Meeting 与 Start Date")
+        except Exception as ex:
+            print(f"[WARN] 解析 {CALENDAR_CSV_PATH} 失败: {ex}")
+
+    if (fetched_cnt > 0 or local_loaded > 0) and cal_map:
         try:
             CALENDAR_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
             CALENDAR_CACHE_PATH.write_text(json.dumps(cal_map, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
@@ -360,6 +542,8 @@ def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, s
             pass
     elif cal_map:
         print(f"[CALENDAR] 使用本地缓存日历 ({len(cal_map)} 场会议)")
+    else:
+        print("[CALENDAR] 未找到本地 config/meeting_calendar.csv 且在线日历不可达，将仅从日程文档内部推断日期")
     return cal_map
 
 
