@@ -189,7 +189,7 @@
     <div class="sh-brand">
       <div class="sh-title-row">
         <span class="sh-title" id="hdrTitle">📅 3GPP Meeting Schedule</span>
-        <select id="wgSelect" class="sh-mt-select" style="max-width:165px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA)">
+        <select id="wgSelect" class="sh-mt-select" style="max-width:165px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA / CT)">
           <option value="ALL">🌐 All WGs</option>
         </select>
         <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
@@ -1033,7 +1033,8 @@
 
     const WG_CATALOG_ORDER = [
       "RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6",
-      "SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"
+      "SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6",
+      "CT", "CT1", "CT3", "CT4", "CT6"
     ];
 
     function inferWgName(m) {
@@ -1049,6 +1050,7 @@
       if (sw === "ALL") return STATE.manifest;
       if (sw === "SERIES_RAN") return STATE.manifest.filter(m => inferWgName(m).startsWith("RAN"));
       if (sw === "SERIES_SA") return STATE.manifest.filter(m => inferWgName(m).startsWith("SA"));
+      if (sw === "SERIES_CT") return STATE.manifest.filter(m => inferWgName(m).startsWith("CT"));
       return STATE.manifest.filter(m => inferWgName(m) === sw);
     }
 
@@ -1062,9 +1064,11 @@
       if (wgSel) {
         const ranTotal = Object.entries(counts).filter(([k]) => k.startsWith("RAN")).reduce((a, b) => a + b[1], 0);
         const saTotal = Object.entries(counts).filter(([k]) => k.startsWith("SA")).reduce((a, b) => a + b[1], 0);
+        const ctTotal = Object.entries(counts).filter(([k]) => k.startsWith("CT")).reduce((a, b) => a + b[1], 0);
         const extraWgs = Object.keys(counts).filter(k => !WG_CATALOG_ORDER.includes(k) && k !== "OTHER");
         const ranList = ["RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6"];
         const saList = ["SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"];
+        const ctList = ["CT", "CT1", "CT3", "CT4", "CT6"];
 
         let optHtml = `<option value="ALL">🌐 All WGs (${STATE.manifest.length})</option>`;
         optHtml += `<optgroup label="RAN Series (Radio Access)">`;
@@ -1078,6 +1082,13 @@
         optHtml += `<option value="SERIES_SA">🏗️ All SA (${saTotal})</option>`;
         for (const w of saList) {
           const lbl = w === "SA" ? "SA (Plenary)" : w;
+          optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
+        }
+        optHtml += `</optgroup>`;
+        optHtml += `<optgroup label="CT Series (Core Network &amp; Terminals)">`;
+        optHtml += `<option value="SERIES_CT">🔌 All CT (${ctTotal})</option>`;
+        for (const w of ctList) {
+          const lbl = w === "CT" ? "CT (Plenary)" : w;
           optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
         }
         optHtml += `</optgroup>`;

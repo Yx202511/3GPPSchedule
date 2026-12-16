@@ -2,11 +2,14 @@
   "timezone": "Asia/Shanghai",
   "default_keywords": [
     "schedule",
+    "schedules",
     "offline",
     "timeplan",
+    "time plan",
     "time_plan",
-    "breakout",
+    "session plan",
     "timetable",
+    "breakout",
     "allocation"
   ],
   "meetings": [
@@ -19,25 +22,35 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Chair/",
+        "Agenda/",
+        "Inbox/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/TSG_RAN/"
       ],
-      "folder_pattern": "^TSGR_\\d+[a-z]*$",
-      "sub_dirs": [
+      "folder_pattern": "^(?:TSGR|RAN)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Invitation/",
         "Agenda/",
-        "Inbox/",
-        ""
+        "Inbox/Chair/"
       ],
       "keywords": [
-        "schedule",
-        "offline",
+        "time plan",
         "timeplan",
-        "agenda",
-        "timetable",
-        "allocation"
+        "schedule",
+        "timetable"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN/"
+      "exclude_keywords": [
+        "agenda.csv",
+        "welcome slides",
+        "inviteletter",
+        "org_guidance"
       ]
     },
     {
@@ -49,25 +62,35 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN1/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Chair_notes/",
+        "Agenda/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/"
       ],
-      "folder_pattern": "^TSGR1_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGR1|RAN1)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Chair_notes/",
+        "Agenda/"
       ],
       "keywords": [
         "schedule",
-        "offline",
+        "schedules",
         "timeplan",
-        "breakout",
-        "timetable",
-        "allocation"
+        "time plan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN1/"
+      "exclude_keywords": [
+        "chair notes",
+        "chair_notes",
+        "sorour",
+        "xiaodong",
+        "hiroki",
+        "agenda.csv"
       ]
     },
     {
@@ -79,25 +102,28 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/"
+      ],
+      "live_sub_dirs": [
+        "Agenda/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/"
       ],
-      "folder_pattern": "^TSGR2_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGR2|RAN2)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Agenda/"
       ],
       "keywords": [
         "schedule",
         "offline",
         "timeplan",
-        "breakout",
-        "timetable",
-        "allocation"
+        "time plan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/"
+      "exclude_keywords": [
+        "agenda.csv"
       ]
     },
     {
@@ -109,26 +135,29 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN3/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Chairs_Notes/",
+        "Offline_meeting_room/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG3_Iu/"
       ],
-      "folder_pattern": "^TSGR3_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGR3|RAN3)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Chairs_Notes/",
+        "Offline_meeting_room/"
       ],
       "keywords": [
-        "schedule",
-        "offline",
-        "timeplan",
-        "breakout",
         "agenda",
-        "timetable",
-        "allocation"
+        "offline",
+        "schedule"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN3/"
+      "exclude_keywords": [
+        "agenda.csv"
       ]
     },
     {
@@ -140,83 +169,131 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN4/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Meeting_Arrangements/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG4_Radio/"
       ],
-      "folder_pattern": "^TSGR4_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGR4|RAN4)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Meeting_Arrangements/"
       ],
       "keywords": [
         "schedule",
-        "offline",
-        "timeplan",
-        "breakout",
-        "timetable",
-        "allocation"
+        "meeting_schedule",
+        "timetable"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN4/"
+      "exclude_keywords": [
+        "list_topics",
+        "welcome slides",
+        "agenda.csv"
       ]
     },
     {
-      "id": "RAN5_LATEST",
-      "meeting_code": "RAN5 (Latest)",
+      "id": "RAN5_RF_LATEST",
+      "meeting_code": "RAN5 RF (Latest)",
+      "meeting_code_suffix": " (RF)",
       "wg_name": "RAN5",
       "start_date": "",
       "end_date": "",
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": false,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN5/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/meeting_handling/RF/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG5_Test_ex-T1/"
       ],
-      "folder_pattern": "^TSGR5_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGR5|RAN5)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/meeting_handling/RF/"
       ],
       "keywords": [
-        "schedule",
-        "offline",
-        "timeplan",
         "timetable",
-        "allocation"
+        "schedule"
       ],
+      "exclude_keywords": [
+        "meeting_handling",
+        "action_points",
+        "agenda.csv"
+      ]
+    },
+    {
+      "id": "RAN5_SIG_LATEST",
+      "meeting_code": "RAN5 SIG (Latest)",
+      "meeting_code_suffix": " (SIG)",
+      "wg_name": "RAN5",
+      "start_date": "",
+      "end_date": "",
+      "location": "",
+      "enabled": true,
+      "auto_latest": true,
+      "adaptive_probe": false,
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN5/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/meeting_handling/SIG/"
+      ],
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ran/WG5_Test_ex-T1/"
+      ],
+      "folder_pattern": "^(?:TSGR5|RAN5)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/meeting_handling/SIG/"
+      ],
+      "keywords": [
+        "timetable",
+        "schedule"
+      ],
+      "exclude_keywords": [
+        "meeting_handling",
+        "actions",
+        "agenda.csv"
       ]
     },
     {
       "id": "RAN6_LATEST",
-      "meeting_code": "RAN6 (Latest / Archive)",
+      "meeting_code": "RAN6 (Archive)",
       "wg_name": "RAN6",
       "start_date": "",
       "end_date": "",
       "location": "",
       "enabled": false,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN6/"
+      ],
+      "live_sub_dirs": [
+        "Agenda/",
+        "Inbox/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_ran/WG6_Legacy/"
       ],
-      "folder_pattern": "^TSGR6_\\d+[a-z]*$",
-      "sub_dirs": [
+      "folder_pattern": "^(?:TSGR6|RAN6)[-_]\\d+",
+      "archive_sub_dirs": [
         "Agenda/",
-        "Inbox/",
-        ""
+        "Inbox/"
       ],
       "keywords": [
         "schedule",
-        "offline",
         "timeplan",
-        "timetable",
-        "allocation"
+        "time plan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN6/"
+      "exclude_keywords": [
+        "agenda.csv"
       ]
     },
     {
@@ -228,25 +305,28 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA/"
+      ],
+      "live_sub_dirs": [
+        "Agenda/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/TSG_SA/"
       ],
-      "folder_pattern": "^TSGS_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGS|SA)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Agenda/"
       ],
       "keywords": [
-        "schedule",
-        "offline",
-        "timeplan",
         "agenda",
-        "timetable",
-        "allocation"
+        "schedule",
+        "time plan",
+        "timeplan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA/"
+      "exclude_keywords": [
+        "agenda.csv"
       ]
     },
     {
@@ -258,24 +338,32 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA1/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Agenda/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/WG1_Serv/"
       ],
-      "folder_pattern": "^TSGS1_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGS1|SA1)[-_]\\d+",
+      "archive_sub_dirs": [
+        "temp_report/",
+        "Agenda/"
       ],
       "keywords": [
         "schedule",
-        "offline",
-        "timeplan",
-        "timetable",
-        "allocation"
+        "agenda"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA1/"
+      "exclude_keywords": [
+        "doc_list",
+        "agenda.csv",
+        "draftagenda",
+        "agenda_system",
+        "agenda_ubiq",
+        "agenda_verticals"
       ]
     },
     {
@@ -287,25 +375,28 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA2/"
+      ],
+      "live_sub_dirs": [
+        "Agenda/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/WG2_Arch/"
       ],
-      "folder_pattern": "^TSGS2_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGS2|SA2)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Agenda/"
       ],
       "keywords": [
+        "session plan",
         "schedule",
-        "offline",
-        "timeplan",
-        "breakout",
-        "timetable",
-        "allocation"
+        "time plan",
+        "timeplan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA2/"
+      "exclude_keywords": [
+        "agenda.csv"
       ]
     },
     {
@@ -317,24 +408,30 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA3/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Drafts/SA3%20leadership/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/WG3_Security/"
       ],
-      "folder_pattern": "^TSGS3_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGS3|SA3)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Drafts/SA3%20leadership/",
+        "Agenda/"
       ],
       "keywords": [
+        "detailedagenda",
         "schedule",
-        "offline",
-        "timeplan",
-        "timetable",
-        "allocation"
+        "time plan",
+        "timeplan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA3/"
+      "exclude_keywords": [
+        "lsout",
+        "agenda.csv"
       ]
     },
     {
@@ -346,24 +443,29 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA4/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Drafts/Plenary/Schedule/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/WG4_CODEC/"
       ],
-      "folder_pattern": "^TSGS4_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGS4|SA4)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Drafts/Plenary/Schedule/",
+        "Agenda/"
       ],
       "keywords": [
         "schedule",
-        "offline",
-        "timeplan",
-        "timetable",
-        "allocation"
+        "time plan",
+        "timeplan"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA4/"
+      "exclude_keywords": [
+        "mbschair",
+        "agenda.csv"
       ]
     },
     {
@@ -375,24 +477,28 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA5/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Drafts/timeplan/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/WG5_TM/"
       ],
-      "folder_pattern": "^TSGS5_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
-        "Inbox/",
-        ""
+      "folder_pattern": "^(?:TSGS5|SA5)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Invitation/timeplan/",
+        "Inbox/Drafts/timeplan/"
       ],
       "keywords": [
-        "schedule",
-        "offline",
         "timeplan",
-        "timetable",
-        "allocation"
+        "time plan",
+        "schedule"
       ],
-      "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA5/"
+      "exclude_keywords": [
+        "agenda.csv"
       ]
     },
     {
@@ -404,24 +510,273 @@
       "location": "",
       "enabled": true,
       "auto_latest": true,
+      "adaptive_probe": true,
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA6/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Chairs_notes/"
+      ],
       "ftp_parent_urls": [
         "https://www.3gpp.org/ftp/tsg_sa/WG6_MissionCritical/"
       ],
-      "folder_pattern": "^TSGS6_\\d+[a-z]*$",
-      "sub_dirs": [
-        "Agenda/",
+      "folder_pattern": "^(?:TSGS6|SA6)[-_]\\d+",
+      "archive_sub_dirs": [
+        "report/",
+        "Inbox/Chairs_notes/"
+      ],
+      "keywords": [
+        "agenda_at_",
+        "schedule",
+        "time plan",
+        "timeplan"
+      ],
+      "exclude_keywords": [
+        "meetingreport",
+        "agenda.csv"
+      ]
+    },
+    {
+      "id": "CT_LATEST",
+      "meeting_code": "CT (Plenary Latest)",
+      "wg_name": "CT",
+      "start_date": "",
+      "end_date": "",
+      "location": "",
+      "enabled": true,
+      "auto_latest": true,
+      "adaptive_probe": true,
+      "guide_discovery": true,
+      "guide_keywords": [
+        "readme",
+        "welcome"
+      ],
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT/"
+      ],
+      "live_sub_dirs": [
         "Inbox/",
-        ""
+        "Docs/",
+        "Report/"
+      ],
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ct/TSG_CT/"
+      ],
+      "folder_pattern": "^(?:TSGC|CT)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/",
+        "Docs/",
+        "Agenda/"
       ],
       "keywords": [
         "schedule",
-        "offline",
+        "time plan",
         "timeplan",
         "timetable",
-        "allocation"
+        "session plan"
+      ],
+      "tdoc_regex_patterns": [
+        "^(?:CT|CP)-\\d{3}00[1456]\\b"
+      ],
+      "exclude_keywords": [
+        "agenda.csv",
+        "welcome slides",
+        "meeting_report",
+        "cp-263002"
+      ]
+    },
+    {
+      "id": "CT1_LATEST",
+      "meeting_code": "CT1 (Latest)",
+      "wg_name": "CT1",
+      "start_date": "",
+      "end_date": "",
+      "location": "",
+      "enabled": true,
+      "auto_latest": true,
+      "adaptive_probe": true,
+      "guide_discovery": true,
+      "guide_keywords": [
+        "readme",
+        "welcome"
       ],
       "live_sync_urls": [
-        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA6/"
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT1/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Drafts/",
+        "Inbox/Reports/",
+        "Docs/"
+      ],
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ct/WG1_mm-cc-sm_ex-CN1/"
+      ],
+      "folder_pattern": "^(?:TSGC1|CT1)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Drafts/",
+        "Docs/",
+        "Agenda/"
+      ],
+      "keywords": [
+        "main-session-schedule",
+        "schedule",
+        "time plan",
+        "timeplan",
+        "timetable"
+      ],
+      "tdoc_regex_patterns": [
+        "^C1-\\d{3}006\\b"
+      ],
+      "exclude_keywords": [
+        "agenda.csv",
+        "welcome slides",
+        "meeting_report"
+      ]
+    },
+    {
+      "id": "CT3_LATEST",
+      "meeting_code": "CT3 (Latest)",
+      "wg_name": "CT3",
+      "start_date": "",
+      "end_date": "",
+      "location": "",
+      "enabled": true,
+      "auto_latest": true,
+      "adaptive_probe": true,
+      "guide_discovery": true,
+      "guide_keywords": [
+        "welcome",
+        "readme"
+      ],
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT3/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/ChairNotes/",
+        "Inbox/Drafts/",
+        "Inbox/",
+        "Docs/"
+      ],
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ct/WG3_interworking_ex-CN3/"
+      ],
+      "folder_pattern": "^(?:TSGC3|CT3)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/ChairNotes/",
+        "Agenda/",
+        "Docs/"
+      ],
+      "keywords": [
+        "proposed schedule",
+        "schedule",
+        "time plan",
+        "timeplan",
+        "timetable"
+      ],
+      "tdoc_regex_patterns": [
+        "^C3-\\d{3}003\\b"
+      ],
+      "exclude_keywords": [
+        "agenda.csv",
+        "welcome slides",
+        "meeting_report",
+        "_dad"
+      ]
+    },
+    {
+      "id": "CT4_LATEST",
+      "meeting_code": "CT4 (Latest)",
+      "wg_name": "CT4",
+      "start_date": "",
+      "end_date": "",
+      "location": "",
+      "enabled": true,
+      "auto_latest": true,
+      "adaptive_probe": true,
+      "guide_discovery": true,
+      "guide_keywords": [
+        "welcome",
+        "readme"
+      ],
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT4/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/Chair's%20Note/",
+        "Inbox/ChairNotes/",
+        "Inbox/Drafts/",
+        "Docs/"
+      ],
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ct/WG4_protocollars_ex-CN4/"
+      ],
+      "folder_pattern": "^(?:TSGC4|CT4)[-_]\\d+",
+      "archive_sub_dirs": [
+        "Inbox/Chair's%20Note/",
+        "Agenda/",
+        "Docs/"
+      ],
+      "keywords": [
+        "detailed agenda",
+        "schedule",
+        "time plan",
+        "timeplan"
+      ],
+      "tdoc_regex_patterns": [
+        "^C4-\\d{3}00[34]\\b"
+      ],
+      "exclude_keywords": [
+        "agenda.csv",
+        "welcome slides",
+        "meeting_report",
+        "_dad"
+      ]
+    },
+    {
+      "id": "CT6_LATEST",
+      "meeting_code": "CT6 (Latest)",
+      "wg_name": "CT6",
+      "start_date": "",
+      "end_date": "",
+      "location": "",
+      "enabled": true,
+      "auto_latest": true,
+      "adaptive_probe": true,
+      "guide_discovery": true,
+      "guide_keywords": [
+        "welcome",
+        "readme"
+      ],
+      "live_sync_urls": [
+        "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT6/"
+      ],
+      "live_sub_dirs": [
+        "Inbox/",
+        "Docs/"
+      ],
+      "ftp_parent_urls": [
+        "https://www.3gpp.org/ftp/tsg_ct/WG6_Smartcard_Ex-T3/"
+      ],
+      "folder_pattern": "^(?:TSGC6|CT6)[-_]\\d+",
+      "archive_sub_dirs": [
+        "",
+        "Docs/",
+        "Agenda/"
+      ],
+      "keywords": [
+        "schedule",
+        "time plan",
+        "timeplan",
+        "timetable",
+        "agenda"
+      ],
+      "tdoc_regex_patterns": [
+        "^C6-\\d{4}(?:01|11|1[4-7])\\b"
+      ],
+      "exclude_keywords": [
+        "agenda.csv",
+        "welcome slides",
+        "meeting_report"
       ]
     }
   ]

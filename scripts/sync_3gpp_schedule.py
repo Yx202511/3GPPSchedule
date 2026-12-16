@@ -20,6 +20,10 @@ import io
 import json
 import os
 import re
+import tempfile
+import subprocess
+import shutil
+import struct
 import urllib.parse
 import zipfile
 from collections import defaultdict, deque
@@ -55,7 +59,7 @@ CONFIG_PATH = ROOT_DIR / "config" / "meetings.json"
 DATA_DIR = ROOT_DIR / "data"
 MANIFEST_PATH = DATA_DIR / "manifest.json"
 
-ALLOWED_EXTS = (".docx", ".xlsx", ".xlsm", ".csv", ".pptx", ".zip")
+ALLOWED_EXTS = (".docx", ".doc", ".xlsx", ".xlsm", ".csv", ".pptx", ".zip")
 WEEKDAY_MAP = {
     "mon": 0, "monday": 0, "周一": 0, "星期一": 0,
     "tue": 1, "tues": 1, "tuesday": 1, "周二": 1, "星期二": 1,
@@ -226,13 +230,82 @@ def list_ftp_links(sess: requests.Session, url: str, timeout: int = 20) -> List[
     return parse_ftp_directory_html(u, resp.text)
 
 
-def version_rank(filename: str, date_str: str = "") -> Tuple[int, int, str, List[Any]]:
-    stem = Path(filename).stem.lower()
-    m_ver = re.findall(r"(?:^|[_\-\s\.])(?:v|ver|r|rev|draft)(\d{1,3})(?:[a-z]?)(?=$|[_\-\s\.])", stem)
-    ver_num = int(m_ver[-1]) if m_ver else -1
-    m_tail = re.search(r"(\d{1,3})$", stem)
+def _normalize_date_for_sort(date_str: str) -> str:
+    """将 '2026/11/19 0:18' 等 FTP 日期字符串归一为 '2026-11-19 00:18' 以便准确字典序比较"""
+    m = re.search(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?", str(date_str or ""))
+    if not m:
+        return ""
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    hh = int(m.group(4)) if m.group(4) else 0
+    mm = int(m.group(5)) if m.group(5) else 0
+    return f"{y:04d}-{mo:02d}-{d:02d} {hh:02d}:{mm:02d}"
+
+
+def meeting_dir_sort_key(dirname: str) -> Tuple[int, int, str, List[Any]]:
+    """
+    按 3GPP 届次号降序排序，兼容全部已知与潜在变体：
+      TSGR2_136 / TSGR2_135bis / TSGS_114_Boston_2026-12 / TSGS6_076_Calgary /
+      CT_114_Boston-2026-12 / CT6-127_Prague_2026-08 / TSGC1_164_Calgary
+    """
+    m = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]0*(\d+)([a-z]*)(?:[-_]|$)", str(dirname or ""), re.IGNORECASE)
+    if not m:
+        return (-1, 0, "", nat_sort_key(dirname))
+    num = int(m.group(1))
+    sfx = (m.group(2) or "").lower()
+    sfx_rank = 1 if sfx else 0
+    return (num, sfx_rank, sfx, nat_sort_key(dirname))
+
+
+def version_rank(filename: str, date_str: str = "") -> Tuple[int, int, int, int, int, int, int, str, List[Any]]:
+    """
+    综合文件名版本号权重（覆盖 RAN / SA / CT 全部命名习惯）：
+      - EOM / end-of-meeting 终版优先
+      - 正式版优先于 Draft / DR1 草案
+      - 兼容 _day2v3 (CT3) / v04 / v12 / v43 / v27m / v11_after_THU / ver_06 / S5-264903rev3 / r7 / r25
+      - 兼容 CT1 end-of-Monday..Friday / day_1..day_5 及 SA1/RAN3 时间戳 20261120_1000
+      - 兼容纯 TDoc 递增号（如 CT-263006 > CT-263005 > CT-263004，C6-260317 > C6-260314）
+    """
+    stem = Path(filename).stem
+    low = stem.lower()
+
+    is_eom = 1 if re.search(r"(?:^|[_\-\s])(?:eom\d*|end[_\-\s]?of[_\-\s]?meeting)(?:$|[_\-\s])", low) else 0
+    is_draft = 1 if re.search(r"(?:^|[_\-\s])(?:draft|dr\d+)(?:$|[_\-\s])", low) else 0
+    not_draft = 0 if is_draft else 1
+
+    # 提取星期/天数进度（支持 _day2v3、day_3、end-of-Wednesday、Friday_15_20）
+    wd_rank = -1
+    for tok, idx in (("mon", 1), ("monday", 1), ("tue", 2), ("tuesday", 2), ("wed", 3), ("wednesday", 3), ("thu", 4), ("thursday", 4), ("fri", 5), ("friday", 5)):
+        if re.search(rf"(?:^|[_\-\s]){tok}(?:$|[_\-\s])", low):
+            wd_rank = max(wd_rank, idx)
+    m_day = re.search(r"(?:^|[_\-\s])day[_\-\s]?(\d)(?:v\d+|$|[_\-\s])", low)
+    if m_day:
+        wd_rank = max(wd_rank, int(m_day.group(1)))
+
+    # 提取 vXX / ver_XX / revX / rXX（支持紧贴数字如 S5-264903rev3、_day2v3、v11_after_THU、v27m）
+    v_matches = re.findall(
+        r"(?:(?:^|[_\-\s\.])(?:v|ver|rev|r)[_\-\s]?|(?<=\d)(?:rev|v))(\d{1,3})(?:[a-z]?)(?=$|[_\-\s\.])",
+        low,
+    )
+    ver_num = max((int(x) for x in v_matches), default=-1)
+
+    # 提取时间戳（如 RAN3 的 20261120_1000）
+    m_ts = re.search(r"(20\d{6})[_\-\s]?(\d{4})?", low)
+    ts_num = int(m_ts.group(1) + (m_ts.group(2) or "0000")) if m_ts else -1
+
+    # 提取 TDoc 编号数值（用于 CT-263006 > CT-263005 > CT-263004 递增排序）
+    m_tdoc = re.search(r"\b(?:ct|cp|c[1346]|r[1-5p]|s[1-6p])-(\d{6,7})\b", low)
+    tdoc_num = int(m_tdoc.group(1)) if m_tdoc else -1
+
+    m_tail = re.search(r"(\d{1,3})$", low)
     tail_num = int(m_tail.group(1)) if m_tail else -1
-    return (ver_num, tail_num, date_str or "", nat_sort_key(filename))
+    norm_date = _normalize_date_for_sort(date_str)
+
+    if m_day and ver_num >= 0:
+        eff_ver = wd_rank * 1000 + ver_num
+    else:
+        eff_ver = ver_num
+
+    return (is_eom, not_draft, eff_ver, ts_num, wd_rank, tdoc_num, tail_num, norm_date, nat_sort_key(filename))
 
 
 def classify_schedule_bucket(filename: str) -> str:
@@ -249,10 +322,16 @@ def _infer_meeting_code_from_filename(filename: str, wg_name: str, fallback_code
     if not wg:
         return fallback_code
     stem = Path(filename).stem
-    alias_r = f"R{wg[3:]}" if wg.startswith("RAN") and len(wg) > 3 else wg
-    alias_s = f"S{wg[2:]}" if wg.startswith("SA") and len(wg) > 2 else wg
+    aliases = [wg]
+    if wg.startswith("RAN") and len(wg) > 3:
+        aliases.append(f"R{wg[3:]}")
+    elif wg.startswith("SA") and len(wg) > 2:
+        aliases.append(f"S{wg[2:]}")
+    elif wg.startswith("CT") and len(wg) > 2:
+        aliases.append(f"C{wg[2:]}")
+    pat_wg = "|".join(re.escape(a) for a in aliases)
     m = re.search(
-        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{re.escape(wg)}|{re.escape(alias_r)}|{re.escape(alias_s)})[#_\-\s]?(\d{{2,4}}[a-z]*)(?:[^A-Za-z0-9]|$)",
+        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{pat_wg})[#_\-\s]?0*(\d{{2,4}}[a-z]*)(?:[^A-Za-z0-9]|$)",
         stem,
         re.IGNORECASE,
     )
@@ -261,87 +340,454 @@ def _infer_meeting_code_from_filename(filename: str, wg_name: str, fallback_code
     return fallback_code
 
 
+# ==============================================================================
+# 10.10.10.10 会场内网地址 -> Meetings_3GPP_SYNC 公网映射 + CT 指引 PPT/PPTX 寻址
+# ==============================================================================
+KNOWN_SYNC_WGS = {
+    "CT", "CT1", "CT3", "CT4", "CT6",
+    "RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6",
+    "SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6",
+}
+
+SKIP_SUBDIR_RE = re.compile(
+    r"^(?:history|_?older|archive|archived|old|backup|templates?|temp_old|obsolete|superseded)$",
+    re.IGNORECASE,
+)
+
+ADAPTIVE_SUBDIR_RE = re.compile(
+    r"(?:agenda|schedule|time[\s_]*plan|timetable|chair|offline|arrangement|invitation|leadership|temp_report|report|drafts?)",
+    re.IGNORECASE,
+)
+
+
+def rewrite_10_10_url(url: str, default_wg: str = "") -> str:
+    """
+    将会场内网 10.10.10.10 路径统一映射为可公网访问的 Meetings_3GPP_SYNC 路径：
+      - https://10.10.10.10/CT/CT1/Inbox/Drafts -> https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT1/Inbox/Drafts/
+      - https://10.10.10.10/CT/CT/Inbox         -> https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT/Inbox/
+      - https://10.10.10.10/CT/Inbox/Drafts     -> https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/CT/Inbox/Drafts/
+      - https://ftp.3gpp.org/Meetings_3GPP_SYNC/... -> https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/...
+    """
+    u = str(url or "").strip().strip(".,;)\"'<>[]")
+    if not u:
+        return ""
+    m_sync = re.match(r"^https?://(?:www\.|ftp\.)?3gpp\.org/(?:ftp/)?Meetings_3GPP_SYNC/(.+)$", u, re.IGNORECASE)
+    if m_sync:
+        tail = m_sync.group(1).lstrip("/")
+        res = f"https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/{tail}"
+        return res if (res.endswith("/") or "." in tail.split("/")[-1]) else res + "/"
+
+    m_lan = re.match(r"^(?:https?|ftp)://10\.10\.10\.10/(.+)$", u, re.IGNORECASE)
+    if not m_lan:
+        return u
+    rel = m_lan.group(1).strip("/")
+    parts = [p for p in rel.split("/") if p]
+    if not parts:
+        return f"https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/{default_wg}/" if default_wg else ""
+
+    if len(parts) >= 2 and parts[0].upper() in ("CT", "RAN", "SA") and parts[1].upper() in KNOWN_SYNC_WGS:
+        parts = parts[1:]
+    elif parts[0].upper() not in KNOWN_SYNC_WGS and default_wg:
+        parts = [default_wg.upper()] + parts
+
+    tail = "/".join(urllib.parse.quote(p, safe="%-_.") for p in parts)
+    res = f"https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/{tail}"
+    return res if (res.endswith("/") or "." in parts[-1]) else res + "/"
+
+
+def extract_text_and_links_from_legacy_ppt(raw_bytes: bytes) -> Tuple[str, List[str]]:
+    """纯 Python 解析旧版二进制 .ppt（OLE2 PowerPoint）中的文本原子、超链接与 10.10.10.10 / TDoc 信息"""
+    texts: List[str] = []
+    links: List[str] = []
+
+    n = len(raw_bytes)
+    i = 0
+    while i + 8 <= n:
+        ver_inst, rec_type, rec_len = struct.unpack_from("<HHI", raw_bytes, i)
+        if rec_type in (0x0FA0, 0x0FBA) and 2 <= rec_len <= 65536 and i + 8 + rec_len <= n:
+            try:
+                s = raw_bytes[i + 8 : i + 8 + rec_len].decode("utf-16le", errors="ignore").replace("\r", "\n").strip()
+                if s and sum(ch.isprintable() or ch in "\n\t" for ch in s) >= max(2, int(len(s) * 0.8)):
+                    texts.append(s)
+                    if re.match(r"^(?:https?|ftp)://", s, re.IGNORECASE):
+                        links.append(s)
+            except Exception:
+                pass
+            i += 8 + rec_len
+            continue
+        if rec_type == 0x0FA8 and 2 <= rec_len <= 65536 and i + 8 + rec_len <= n:
+            try:
+                s = raw_bytes[i + 8 : i + 8 + rec_len].decode("cp1252", errors="ignore").replace("\r", "\n").strip()
+                if s and sum(ch.isprintable() or ch in "\n\t" for ch in s) >= max(2, int(len(s) * 0.8)):
+                    texts.append(s)
+            except Exception:
+                pass
+            i += 8 + rec_len
+            continue
+        i += 1
+
+    for enc in ("utf-16le", "latin1"):
+        try:
+            blob_txt = raw_bytes.decode(enc, errors="ignore")
+            for u in re.findall(r"(?:https?|ftp)://(?:10\.10\.10\.10|(?:www\.|ftp\.)?3gpp\.org)/[A-Za-z0-9_/\-\.%#']+", blob_txt, re.IGNORECASE):
+                if u not in links:
+                    links.append(u)
+            for td in re.findall(r"\b(?:CT|CP|C[1346]|R[1-5P]|S[1-6P])-\d{6}\b", blob_txt):
+                texts.append(td)
+        except Exception:
+            pass
+
+    return "\n".join(texts), links
+
+
+def extract_text_and_links_from_pptx_guide(raw_bytes: bytes) -> Tuple[str, List[str]]:
+    """读取 .pptx 指引幻灯片中的所有文本框、表格行及内置超链接"""
+    if PptxPresentation is None:
+        return "", []
+    prs = PptxPresentation(io.BytesIO(raw_bytes))
+    lines: List[str] = []
+    links: List[str] = []
+
+    def _harvest_tf(tf) -> str:
+        buf = []
+        for p in tf.paragraphs:
+            pt = p.text.strip()
+            if pt:
+                buf.append(pt)
+            for run in p.runs:
+                try:
+                    addr = run.hyperlink.address
+                    if addr and addr not in links:
+                        links.append(addr)
+                except Exception:
+                    pass
+        return "\n".join(buf)
+
+    for slide in prs.slides:
+        for sh in slide.shapes:
+            if sh.has_table:
+                for row in sh.table.rows:
+                    row_cells = [_harvest_tf(c.text_frame).replace("\n", " | ") for c in row.cells]
+                    row_line = " || ".join(c for c in row_cells if c)
+                    if row_line:
+                        lines.append(row_line)
+            elif sh.has_text_frame:
+                t = _harvest_tf(sh.text_frame)
+                if t:
+                    lines.append(t)
+            try:
+                ca = sh.click_action.hyperlink.address
+                if ca and ca not in links:
+                    links.append(ca)
+            except Exception:
+                pass
+    return "\n".join(lines), links
+
+
+def parse_guide_hints(filename: str, raw_bytes: bytes, wg_name: str) -> Dict[str, Any]:
+    """
+    从 CT 等工作组的指引 PPT/PPTX 中自动提取：
+      - discovered_urls: 经 10.10.10.10 -> Meetings_3GPP_SYNC 替换后的日程所在目录 URL，
+                         以及正文相对路径（如 [Inbox/ChairNotes]、Inbox/Chair's Note）
+      - discovered_tdocs: 当届具体 TDoc 号（如 CT-263004~006、C1-266006、C3-265003、C6-260301/11）
+      - discovered_tdoc_regexes: 模板衍生正则（如从 C6-260311 推出当届 C6-26031[4-7]）
+      - meta: 会议起止日期与地点
+      - meeting_code: 识别到的会议号（如 CT#114、CT1#164、CT3#150）
+    """
+    low = filename.lower()
+    if low.endswith(".pptx"):
+        full_txt, raw_links = extract_text_and_links_from_pptx_guide(raw_bytes)
+    elif low.endswith(".ppt"):
+        full_txt, raw_links = extract_text_and_links_from_legacy_ppt(raw_bytes)
+    else:
+        return {"discovered_urls": [], "discovered_tdocs": [], "discovered_tdoc_regexes": [], "meta": {}, "meeting_code": ""}
+
+    inline_urls = re.findall(r"(?:https?|ftp)://(?:10\.10\.10\.10|(?:www\.|ftp\.)?3gpp\.org)/[A-Za-z0-9_/\-\.%#']+", full_txt, re.IGNORECASE)
+    all_raw_urls = list(dict.fromkeys(raw_links + inline_urls))
+
+    schedule_urls: List[str] = []
+    other_sync_urls: List[str] = []
+    discovered_tdocs: List[str] = []
+    discovered_tdoc_regexes: List[str] = []
+    wg_u = (wg_name or "").upper()
+
+    def _add_url(u_list: List[str], u_str: str) -> None:
+        if u_str and u_str not in u_list:
+            u_list.append(u_str)
+
+    in_sch_section = False
+    for line in full_txt.splitlines():
+        l_low = line.lower().strip()
+        if not l_low:
+            continue
+        if any(k in l_low for k in ("schedule", "time plan", "timeplan", "timetable", "session plan", "detailed agenda", "chair's notes", "chair’s notes", "meeting agenda")):
+            in_sch_section = True
+        elif re.match(r"^(?:tdoc\s+list|mcc\s+draft|to\s+contribute|working\s+methods|document\s+allocation|meeting\s+guidance|initial\s+info|root\s+folder|tdoc\s+storage)\b", l_low):
+            in_sch_section = False
+        if in_sch_section:
+            for u in re.findall(r"(?:https?|ftp)://(?:10\.10\.10\.10|(?:www\.|ftp\.)?3gpp\.org)/[A-Za-z0-9_/\-\.%#']+", line, re.IGNORECASE):
+                _add_url(schedule_urls, rewrite_10_10_url(u, wg_u))
+            for m_rel in re.finditer(r"(?:Inbox/[A-Za-z0-9_\-'’ ]{2,30})", line, re.IGNORECASE):
+                rel_p = m_rel.group(0).strip().rstrip(".,;]")
+                rel_p = rel_p.replace("’", "'")
+                rel_p = re.split(r"\s+(?:folder|at|on|for|where|is|in)\b", rel_p, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+                if wg_u and rel_p:
+                    enc_rel = "/".join(urllib.parse.quote(seg, safe="%-_.'") for seg in rel_p.split("/") if seg)
+                    _add_url(schedule_urls, f"https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/{wg_u}/{enc_rel}/")
+            for m_td in re.finditer(r"\b((?:CT|CP|C[1346]|R[1-5P]|S[1-6P])-\d{6})\b", line, re.IGNORECASE):
+                td = m_td.group(1).upper()
+                if td not in discovered_tdocs:
+                    discovered_tdocs.append(td)
+                m_c6 = re.match(r"^(C6-\d{4})(?:01|11)$", td)
+                if m_c6:
+                    pat = rf"^{re.escape(m_c6.group(1))}(?:01|11|1[4-7])\b"
+                    if pat not in discovered_tdoc_regexes:
+                        discovered_tdoc_regexes.append(pat)
+
+    for u in all_raw_urls:
+        rw = rewrite_10_10_url(u, wg_u)
+        if not rw or rw in schedule_urls or rw in other_sync_urls:
+            continue
+        if "Meetings_3GPP_SYNC/" in rw and any(sd in rw.lower() for sd in ("/drafts", "/agenda", "/reports", "/schedule", "/timeplan", "/chair", "/inbox")):
+            other_sync_urls.append(rw)
+
+    meta = extract_meeting_meta_from_text(full_txt)
+    mt_code = _infer_meeting_code_from_filename(filename, wg_u, "")
+    if not mt_code:
+        m_hdr = re.search(rf"\b(?:TSG\s+)?{re.escape(wg_u)}\s*(?:meeting\s*)?#\s*(\d{{2,4}}[a-z]*)\b", full_txt[:300], re.IGNORECASE)
+        if m_hdr:
+            mt_code = f"{wg_u}#{m_hdr.group(1)}"
+        else:
+            mt_code = _infer_meeting_code_from_filename(full_txt[:260], wg_u, "")
+
+    return {
+        "discovered_urls": schedule_urls + other_sync_urls,
+        "discovered_tdocs": discovered_tdocs,
+        "discovered_tdoc_regexes": discovered_tdoc_regexes,
+        "meta": meta,
+        "meeting_code": mt_code,
+    }
+
+
+def resolve_wg_parent_url(sess: requests.Session, parent_url: str, wg_name: str) -> str:
+    """若配置的工作组父目录返回空/404（例如目录名大小写或后缀变更），自动向上级 tsg_* 目录模糊反查"""
+    try:
+        entries = list_ftp_links(sess, parent_url)
+        if entries:
+            return parent_url
+    except Exception:
+        pass
+    u = parent_url.rstrip("/")
+    grandparent = u.rsplit("/", 1)[0] + "/"
+    wg_u = (wg_name or "").upper()
+    m_num = re.search(r"(\d+)$", wg_u)
+    if not m_num:
+        return parent_url
+    wg_digit = m_num.group(1)
+    try:
+        gp_dirs = [e for e in list_ftp_links(sess, grandparent) if e["is_dir"]]
+        for d in gp_dirs:
+            if re.match(rf"^WG{wg_digit}_", d["name"], re.IGNORECASE):
+                print(f"  [PROBE] 父目录自适应修正: {parent_url} -> {d['url']}")
+                return d["url"]
+    except Exception:
+        pass
+    return parent_url
+
+
+def adaptive_probe_subdirs(sess: requests.Session, root_url: str, existing_urls: List[str], max_extra: int = 8) -> List[str]:
+    """
+    自适应子目录探测：当预设路径未命中文件时，自动探测 root、root/Inbox/、root/Inbox/Drafts/ 下
+    所有命名包含 agenda/schedule/timeplan/chair/offline/arrangement/invitation/report/leadership 的目录，
+    自动跳过 History / _OLDER / archive / Templates 等噪音目录。
+    """
+    found: List[str] = []
+    seen = {u.rstrip("/").lower() for u in existing_urls}
+    bases_to_inspect = [
+        root_url.rstrip("/") + "/",
+        urllib.parse.urljoin(root_url.rstrip("/") + "/", "Inbox/"),
+        urllib.parse.urljoin(root_url.rstrip("/") + "/", "Inbox/Drafts/"),
+    ]
+    for b_url in bases_to_inspect:
+        try:
+            entries = list_ftp_links(sess, b_url)
+        except Exception:
+            continue
+        for e in entries:
+            if not e["is_dir"]:
+                continue
+            nm = e["name"].strip("/")
+            if SKIP_SUBDIR_RE.match(nm):
+                continue
+            if ADAPTIVE_SUBDIR_RE.search(nm):
+                cand_u = e["url"].rstrip("/") + "/"
+                if cand_u.lower() not in seen:
+                    seen.add(cand_u.lower())
+                    found.append(cand_u)
+                    if len(found) >= max_extra:
+                        return found
+    return found
+
+
 def discover_candidate_files(
     sess: requests.Session,
     mt_cfg: Dict[str, Any],
     default_keywords: List[str],
-) -> Tuple[List[Dict[str, str]], str]:
+) -> Tuple[List[Dict[str, str]], str, Dict[str, str]]:
     keywords = [k.lower() for k in (mt_cfg.get("keywords") or default_keywords)]
+    excludes = [k.lower() for k in (mt_cfg.get("exclude_keywords") or ["agenda.csv"])]
+    tdoc_regexes = [re.compile(p, re.IGNORECASE) for p in (mt_cfg.get("tdoc_regex_patterns") or [])]
+
     urls_to_scan: List[str] = []
     detected_code = mt_cfg.get("meeting_code") or ""
-    sub_dirs = mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
+    wg_name = str(mt_cfg.get("wg_name") or "").strip().upper()
+    guide_meta: Dict[str, str] = {"start_date": "", "end_date": "", "location": ""}
 
-    # 1. 优先加入会中实时临时目录（Meetings_3GPP_SYNC/<WG>/ 及其 Agenda/、Inbox/）
+    live_sub_dirs = mt_cfg.get("live_sub_dirs") or mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
+    archive_sub_dirs = mt_cfg.get("archive_sub_dirs") or mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
+
+    # 0. 若开启指引 PPT/PPTX 自动寻址（CT 全会 / CT1 / CT3 / CT4 / CT6），先读 Readme/Welcome PPT 定位 Schedule 路径
+    extra_tdoc_kws: List[str] = []
+    if mt_cfg.get("guide_discovery"):
+        guide_kws = [k.lower() for k in (mt_cfg.get("guide_keywords") or ["readme", "welcome"])]
+        for live_base in (mt_cfg.get("live_sync_urls") or []):
+            lb = live_base.strip()
+            if not lb:
+                continue
+            try:
+                root_entries = list_ftp_links(sess, lb)
+            except Exception:
+                continue
+            guide_files = [
+                e for e in root_entries
+                if not e["is_dir"]
+                and e["name"].lower().endswith((".pptx", ".ppt"))
+                and any(gk in e["name"].lower() for gk in guide_kws)
+                and "welcome slides" not in e["name"].lower()
+            ]
+            if guide_files:
+                guide_files.sort(key=lambda x: version_rank(x["name"], x.get("date_str", "")), reverse=True)
+                gf = guide_files[0]
+                print(f"  [GUIDE] {mt_cfg.get('id')} 命中指引幻灯片: {gf['name']} ({gf['url']})")
+                try:
+                    gr = sess.get(gf["url"], timeout=30)
+                    if gr.status_code == 200:
+                        gh = parse_guide_hints(gf["name"], gr.content, wg_name)
+                        for du in gh.get("discovered_urls") or []:
+                            if du not in urls_to_scan:
+                                urls_to_scan.append(du)
+                        for td in gh.get("discovered_tdocs") or []:
+                            if td.lower() not in extra_tdoc_kws:
+                                extra_tdoc_kws.append(td.lower())
+                        for rx in gh.get("discovered_tdoc_regexes") or []:
+                            tdoc_regexes.append(re.compile(rx, re.IGNORECASE))
+                        if gh.get("meeting_code"):
+                            detected_code = gh["meeting_code"]
+                        gm = gh.get("meta") or {}
+                        for mk in ("start_date", "end_date", "location"):
+                            if gm.get(mk) and not guide_meta[mk]:
+                                guide_meta[mk] = gm[mk]
+                        if gh.get("discovered_urls") or gh.get("discovered_tdocs"):
+                            print(f"          指引解析 -> 目录 {gh.get('discovered_urls')[:3]} | 初始TDoc {gh.get('discovered_tdocs')[:5]} | 元数据 {guide_meta}")
+                except Exception as ex:
+                    print(f"  [WARN] 读取指引幻灯片失败 {gf['name']}: {ex}")
+
+    # 1. 加入会中实时临时目录（Meetings_3GPP_SYNC/<WG>/ + live_sub_dirs）
+    live_roots: List[str] = []
     for live_base in (mt_cfg.get("live_sync_urls") or []):
         lb = live_base.strip()
         if not lb:
             continue
         if not lb.endswith("/"):
             lb += "/"
-        for sd in sub_dirs:
+        live_roots.append(lb)
+        for sd in live_sub_dirs:
             full_sd = urllib.parse.urljoin(lb, sd)
             if full_sd not in urls_to_scan:
                 urls_to_scan.append(full_sd)
 
-    # 2. 加入正式归档目录（最新届次 TSG*_xxx 及其 Agenda/、Inbox/）
+    # 2. 加入正式归档目录（按届次号降序取最新会议目录 + archive_sub_dirs）
+    archive_roots: List[str] = []
     if mt_cfg.get("auto_latest"):
-        pat = re.compile(mt_cfg.get("folder_pattern") or r"^TSG[A-Z0-9]+_\d+[a-z]*$", re.IGNORECASE)
+        pat = re.compile(mt_cfg.get("folder_pattern") or r"^(?:TSG)?[A-Z0-9]+[-_]\d+", re.IGNORECASE)
         for parent_u in (mt_cfg.get("ftp_parent_urls") or []):
+            eff_parent = resolve_wg_parent_url(sess, parent_u, wg_name)
             try:
-                dirs = [e for e in list_ftp_links(sess, parent_u) if e["is_dir"] and pat.match(e["name"])]
+                dirs = [e for e in list_ftp_links(sess, eff_parent) if e["is_dir"] and pat.match(e["name"])]
                 if not dirs:
                     continue
-                dirs.sort(key=lambda e: nat_sort_key(e["name"]), reverse=True)
+                dirs.sort(key=lambda e: meeting_dir_sort_key(e["name"]), reverse=True)
                 latest_dir = dirs[0]
-                m_num = re.search(r"_(\d+[a-z]*)$", latest_dir["name"], re.IGNORECASE)
-                if m_num and mt_cfg.get("wg_name"):
-                    detected_code = f"{mt_cfg['wg_name']}#{m_num.group(1)}"
-                for sd in sub_dirs:
+                archive_roots.append(latest_dir["url"])
+                m_num = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]0*(\d+[a-z]*)(?:[-_]|$)", latest_dir["name"], re.IGNORECASE)
+                if m_num and wg_name and not re.search(r"#\d+", detected_code):
+                    detected_code = f"{wg_name}#{m_num.group(1)}"
+                for sd in archive_sub_dirs:
                     full_sd = urllib.parse.urljoin(latest_dir["url"], sd)
                     if full_sd not in urls_to_scan:
                         urls_to_scan.append(full_sd)
             except Exception as ex:
-                print(f"  [WARN] 探测父目录失败 {parent_u}: {ex}")
+                print(f"  [WARN] 探测父目录失败 {eff_parent}: {ex}")
     else:
         for u in (mt_cfg.get("remote_urls") or []):
-            if u not in urls_to_scan:
-                urls_to_scan.append(u)
+            u_rw = rewrite_10_10_url(u, wg_name)
+            if u_rw not in urls_to_scan:
+                urls_to_scan.append(u_rw)
+
+    all_keywords = keywords + extra_tdoc_kws
+
+    def _scan_url_list(target_urls: List[str], acc: List[Dict[str, str]], seen_set: set) -> None:
+        for u in target_urls:
+            u_clean = u.strip()
+            if not u_clean:
+                continue
+            low_u = u_clean.lower()
+            if any(low_u.endswith(ext) for ext in ALLOWED_EXTS):
+                if u_clean not in seen_set:
+                    seen_set.add(u_clean)
+                    acc.append({
+                        "name": urllib.parse.unquote(u_clean.split("/")[-1]),
+                        "url": u_clean,
+                        "date_str": "",
+                    })
+                continue
+            try:
+                entries = list_ftp_links(sess, u_clean)
+            except Exception:
+                continue
+            for e in entries:
+                if e["is_dir"]:
+                    continue
+                nl = e["name"].lower()
+                if nl.startswith(("~$", "._")):
+                    continue
+                if not nl.endswith(ALLOWED_EXTS):
+                    continue
+                if any(exk in nl for exk in excludes):
+                    continue
+                hit_kw = any(k in nl for k in all_keywords)
+                hit_rx = any(rx.search(e["name"]) for rx in tdoc_regexes)
+                if hit_kw or hit_rx:
+                    if e["url"] not in seen_set:
+                        seen_set.add(e["url"])
+                        acc.append(e)
 
     candidates: List[Dict[str, str]] = []
-    seen_urls = set()
-    for u in urls_to_scan:
-        u_clean = u.strip()
-        if not u_clean:
-            continue
-        low_u = u_clean.lower()
-        if any(low_u.endswith(ext) for ext in ALLOWED_EXTS):
-            if u_clean not in seen_urls:
-                seen_urls.add(u_clean)
-                candidates.append({
-                    "name": urllib.parse.unquote(u_clean.split("/")[-1]),
-                    "url": u_clean,
-                    "date_str": "",
-                })
-            continue
-        try:
-            entries = list_ftp_links(sess, u_clean)
-        except Exception:
-            continue
-        for e in entries:
-            if e["is_dir"]:
-                continue
-            nl = e["name"].lower()
-            if nl.startswith(("~$", "._")):
-                continue
-            if not nl.endswith(ALLOWED_EXTS):
-                continue
-            if any(k in nl for k in keywords):
-                if e["url"] not in seen_urls:
-                    seen_urls.add(e["url"])
-                    candidates.append(e)
+    seen_urls: set = set()
+    _scan_url_list(urls_to_scan, candidates, seen_urls)
+
+    # 3. 若主预设目录全部未命中，且启用了 adaptive_probe，自动自适应探测子目录（应对未来目录改名/换层）
+    if not candidates and mt_cfg.get("adaptive_probe", True):
+        probed_urls: List[str] = []
+        for rt in (live_roots + archive_roots):
+            probed_urls.extend(adaptive_probe_subdirs(sess, rt, urls_to_scan + probed_urls))
+        if probed_urls:
+            print(f"  [PROBE] {mt_cfg.get('id')}: 预设路径未命中，自适应探测 {len(probed_urls)} 个候选子目录: {probed_urls[:4]}")
+            _scan_url_list(probed_urls, candidates, seen_urls)
+            urls_to_scan.extend(probed_urls)
 
     if not candidates:
-        return [], detected_code
+        return [], detected_code, guide_meta
 
     buckets: Dict[str, List[Dict[str, str]]] = {}
     for c in candidates:
@@ -353,14 +799,19 @@ def discover_candidate_files(
         lst = buckets.get(b_name) or []
         if not lst:
             continue
-        lst.sort(key=lambda x: (x.get("date_str", ""), version_rank(x["name"], x.get("date_str", ""))), reverse=True)
+        lst.sort(key=lambda x: version_rank(x["name"], x.get("date_str", "")), reverse=True)
         top = dict(lst[0])
         top["bucket"] = b_name
         picked.append(top)
 
-    if picked and mt_cfg.get("wg_name"):
-        detected_code = _infer_meeting_code_from_filename(picked[0]["name"], mt_cfg["wg_name"], detected_code)
-    return picked, detected_code
+    if picked and wg_name:
+        detected_code = _infer_meeting_code_from_filename(picked[0]["name"], wg_name, detected_code)
+    suffix = str(mt_cfg.get("meeting_code_suffix") or "")
+    if suffix and detected_code and not detected_code.endswith(suffix):
+        detected_code = f"{detected_code}{suffix}"
+
+    print(f"  [PICK] {mt_cfg.get('id')}: 扫描 {len(urls_to_scan)} 个目录，命中 {len(candidates)} 个候选，选中 {[p['name'] for p in picked]}")
+    return picked, detected_code, guide_meta
 
 
 def _decode_zip_name(zi: zipfile.ZipInfo) -> str:
@@ -370,8 +821,36 @@ def _decode_zip_name(zi: zipfile.ZipInfo) -> str:
         return zi.filename
 
 
+def _convert_doc_to_docx_bytes(filename: str, raw_bytes: bytes) -> Optional[bytes]:
+    """将旧版二进制 .doc（如 CT3 的 Proposed schedule_*.doc）通过 LibreOffice 无头转为 .docx 字节流"""
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        print(f"  [WARN] 遇到旧版 .doc 文件 ({filename})，但当前环境未安装 LibreOffice (soffice)，跳过转换")
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="3gpp_doc_") as tmpdir:
+            in_path = Path(tmpdir) / "input.doc"
+            in_path.write_bytes(raw_bytes)
+            proc = subprocess.run(
+                [soffice, "--headless", "--convert-to", "docx", "--outdir", tmpdir, str(in_path)],
+                capture_output=True,
+                timeout=45,
+            )
+            out_path = Path(tmpdir) / "input.docx"
+            if proc.returncode == 0 and out_path.is_file():
+                return out_path.read_bytes()
+            print(f"  [WARN] LibreOffice 转换 {filename} 失败 (rc={proc.returncode})")
+    except Exception as ex:
+        print(f"  [WARN] 转换旧版 .doc ({filename}) 异常: {ex}")
+    return None
+
+
 def unpack_file_bytes(filename: str, raw_bytes: bytes) -> List[Tuple[str, bytes]]:
-    if not filename.lower().endswith(".zip"):
+    low_fn = filename.lower()
+    if low_fn.endswith(".doc"):
+        converted = _convert_doc_to_docx_bytes(filename, raw_bytes)
+        return [(filename + "x", converted)] if converted else []
+    if not low_fn.endswith(".zip"):
         return [(filename, raw_bytes)]
     out: List[Tuple[str, bytes]] = []
     try:
@@ -386,6 +865,10 @@ def unpack_file_bytes(filename: str, raw_bytes: bytes) -> List[Tuple[str, bytes]
                 low = base.lower()
                 if low.endswith((".docx", ".xlsx", ".xlsm", ".csv", ".pptx")):
                     out.append((base, zf.read(zi)))
+                elif low.endswith(".doc"):
+                    converted = _convert_doc_to_docx_bytes(base, zf.read(zi))
+                    if converted:
+                        out.append((base + "x", converted))
                 elif low.endswith(".zip"):
                     out.extend(unpack_file_bytes(base, zf.read(zi)))
     except Exception as ex:
@@ -1083,12 +1566,18 @@ def extract_meeting_meta_from_text(text: str) -> Dict[str, str]:
             except ValueError:
                 pass
 
-    # 5) 匹配 "City, Country" 地点行（剥离后方附带的日期区间，如 "Calgary, Canada, Nov. 16-20, 2026"）
-    for line in txt.splitlines()[:18]:
+    # 5) 匹配 "City, Country" 地点行（兼容前/后置日期以及 3 段地名如 "Boston, Massachusetts, USA"）
+    for line in txt.splitlines()[:25]:
         ln = line.strip()
-        if not ln or len(ln) > 110:
+        if not ln or len(ln) > 180:
             continue
-        # 剔除行尾日期部分再匹配 City, Country
+        m_after_yr = re.search(
+            r"20\d{2}\s*,\s*([A-Z][A-Za-z\s\-]{1,28}(?:,\s*[A-Z][A-Za-z\s\-]{1,28}){1,2})(?=\s*(?:\||$|\n|;))",
+            ln,
+        )
+        if m_after_yr and not re.search(r"(3GPP|TSG|Agenda|Source|Title|Document|Approval|Meeting|Session|Deadline|Schedule|UTC)", m_after_yr.group(1), re.IGNORECASE):
+            out["location"] = m_after_yr.group(1).strip()
+            break
         ln_nodate = re.sub(
             r"[,\s]+(?:(?:\d{1,2}\s*[-–—~]|\d{1,2}\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))|"
             r"(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{1,2})|20\d{2}-).*$",
@@ -1096,7 +1585,7 @@ def extract_meeting_meta_from_text(text: str) -> Dict[str, str]:
             ln,
             flags=re.IGNORECASE,
         ).strip().rstrip(",")
-        ml = re.match(r"^([A-Z][A-Za-z\s\-]{1,30},\s*[A-Z][A-Za-z\s\-]{1,30})$", ln_nodate)
+        ml = re.match(r"^([A-Z][A-Za-z\s\-]{1,30}(?:,\s*[A-Z][A-Za-z\s\-]{1,30}){1,2})$", ln_nodate)
         if ml and not re.search(r"(3GPP|TSG|Agenda|Source|Title|Document|Approval|Meeting|Session|Deadline|Schedule)", ml.group(1), re.IGNORECASE):
             out["location"] = ml.group(1).strip()
             break
@@ -1338,7 +1827,7 @@ def sync_one_meeting(
     if eff_loc == "3GPP FTP Auto":
         eff_loc = ""
 
-    picked_files, detected_code = discover_candidate_files(sess, mt_cfg, default_keywords)
+    picked_files, detected_code, guide_meta = discover_candidate_files(sess, mt_cfg, default_keywords)
     if not picked_files:
         print(f"  [SKIP] {mt_id}: 未在目标 3GPP FTP 目录找到匹配 Schedule 文件（保留现有数据）")
         if old_payload:
@@ -1374,10 +1863,10 @@ def sync_one_meeting(
             "managed_by": "github_actions",
         }
 
-    # 重新抓取时以配置 + 文档抬头元数据优先（避免继承旧错误日期）
-    eff_start = str(mt_cfg.get("start_date") or "").strip()
-    eff_end = str(mt_cfg.get("end_date") or "").strip()
-    eff_loc = str(mt_cfg.get("location") or "").strip()
+    # 重新抓取时以配置 + 指引幻灯片 + 文档抬头元数据优先（避免继承旧错误日期）
+    eff_start = str(mt_cfg.get("start_date") or guide_meta.get("start_date") or "").strip()
+    eff_end = str(mt_cfg.get("end_date") or guide_meta.get("end_date") or "").strip()
+    eff_loc = str(mt_cfg.get("location") or guide_meta.get("location") or "").strip()
     if eff_loc == "3GPP FTP Auto":
         eff_loc = ""
 
