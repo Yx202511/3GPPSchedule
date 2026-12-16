@@ -8,7 +8,7 @@
     "end_date": "",
     "location": ""
   },
-  "last_synced_at": "2026-12-15 16:39 (UTC+8)",
+  "last_synced_at": "2026-12-16 15:27 (UTC+8)",
   "source_files": [
     "R2_136_Schedule_v12.docx"
   ],
@@ -16,10 +16,10 @@
     "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/Agenda/R2_136_Schedule_v12.docx"
   ],
   "source_sig": "R2_136_Schedule_v12.docx@2026/11/20",
-  "content_hash": "4cba0075c3388520",
+  "content_hash": "dc7d206d72ce285f",
   "diff_stats": {
     "new": 0,
-    "updated": 1,
+    "updated": 3,
     "cancelled": 0
   },
   "items": [
@@ -213,10 +213,10 @@
       "agenda_item": "",
       "topic": "UP Offlines\n09:00-10:30 upper UP functionality offline (e.g. RLC)",
       "chair_or_lead": "ines\n09",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 11:00-12:00 · Brk 1 Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Fri",
@@ -459,6 +459,21 @@
       "prev_schedule_info": ""
     },
     {
+      "day_label": "Wed",
+      "schedule_date": "",
+      "day_display": "Wed",
+      "time_slot": "14:30-15:30",
+      "room": "Brk 3 Room",
+      "session_type": "Online",
+      "agenda_item": "",
+      "topic": "1430-1530 [AT136][301][R20 IoT NTN] MAC open issues (vivo)",
+      "chair_or_lead": "",
+      "status": "Changed",
+      "notes": "",
+      "change_flag": "UPDATED",
+      "prev_schedule_info": "Prev: Wed 14:30-16:30 · Brk 3 Room"
+    },
+    {
       "day_label": "Tue",
       "schedule_date": "",
       "day_display": "Tue",
@@ -564,21 +579,6 @@
       "prev_schedule_info": ""
     },
     {
-      "day_label": "Wed",
-      "schedule_date": "",
-      "day_display": "Wed",
-      "time_slot": "14:30-16:30",
-      "room": "Brk 3 Room",
-      "session_type": "Online",
-      "agenda_item": "",
-      "topic": "1430-1530 [AT136][301][R20 IoT NTN] MAC open issues (vivo)",
-      "chair_or_lead": "",
-      "status": "Normal",
-      "notes": "",
-      "change_flag": "",
-      "prev_schedule_info": ""
-    },
-    {
       "day_label": "Mon",
       "schedule_date": "",
       "day_display": "Mon",
@@ -672,6 +672,36 @@
       "day_label": "Tue",
       "schedule_date": "",
       "day_display": "Tue",
+      "time_slot": "16:30-17:00",
+      "room": "Brk 2 Room",
+      "session_type": "Offline",
+      "agenda_item": "",
+      "topic": "@1630-1700 [401] A-IoT offline (vivo)",
+      "chair_or_lead": "ine",
+      "status": "Changed",
+      "notes": "",
+      "change_flag": "UPDATED",
+      "prev_schedule_info": "Prev: Tue 17:00-19:00 · Brk 2 Room"
+    },
+    {
+      "day_label": "Wed",
+      "schedule_date": "",
+      "day_display": "Wed",
+      "time_slot": "16:30-17:30",
+      "room": "Brk 3 Room",
+      "session_type": "Online",
+      "agenda_item": "",
+      "topic": "1630-1730 [AT136][102][AI-MOB] (Ericsson)",
+      "chair_or_lead": "Ericsson",
+      "status": "Changed",
+      "notes": "",
+      "change_flag": "UPDATED",
+      "prev_schedule_info": "Prev: Wed 17:00-19:00 · Brk 3 Room"
+    },
+    {
+      "day_label": "Tue",
+      "schedule_date": "",
+      "day_display": "Tue",
       "time_slot": "17:00-19:00",
       "room": "Brk 1 Room",
       "session_type": "Online",
@@ -738,21 +768,6 @@
       "agenda_item": "",
       "topic": "16 :30-17:00 [AT136][601][Maint] Correction to SI Update (vivo)",
       "chair_or_lead": "",
-      "status": "Normal",
-      "notes": "",
-      "change_flag": "",
-      "prev_schedule_info": ""
-    },
-    {
-      "day_label": "Wed",
-      "schedule_date": "",
-      "day_display": "Wed",
-      "time_slot": "17:00-19:00",
-      "room": "Brk 3 Room",
-      "session_type": "Online",
-      "agenda_item": "",
-      "topic": "1630-1730 [AT136][102][AI-MOB] (Ericsson)",
-      "chair_or_lead": "Ericsson",
       "status": "Normal",
       "notes": "",
       "change_flag": "",
@@ -827,21 +842,6 @@
       "session_type": "Offline",
       "agenda_item": "9.6, 8.11, 8.11.1, 8.11.2",
       "topic": "[9.6] NTN pre-meeting offline (Erlin) \nFocus on GNSS resilient/free operation (start from R2-2608316 email summary of #013, can discuss other aspects if time allows)\n\n@18:30 [8.11] NTN R20 GNSS resilient (Erlin) (only topics not discussed in 6G NTN GNSS free/resilient)\n[8.11.1]\n[8.11.2] GNSS-resilient initial access",
-      "chair_or_lead": "ine",
-      "status": "Normal",
-      "notes": "",
-      "change_flag": "",
-      "prev_schedule_info": ""
-    },
-    {
-      "day_label": "Tue",
-      "schedule_date": "",
-      "day_display": "Tue",
-      "time_slot": "17:00-19:00",
-      "room": "Brk 2 Room",
-      "session_type": "Offline",
-      "agenda_item": "",
-      "topic": "@1630-1700 [401] A-IoT offline (vivo)",
       "chair_or_lead": "ine",
       "status": "Normal",
       "notes": "",
