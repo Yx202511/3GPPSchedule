@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16 10:37 (UTC+8)",
+  "updated_at": "2026-12-16 14:09 (UTC+8)",
   "meetings": [
     {
       "id": "SA_LATEST",
@@ -14,6 +14,22 @@
       ],
       "item_count": 31,
       "last_synced_at": "2026-12-16 09:05 (UTC+8)",
+      "managed_by": "github_actions",
+      "experimental": true
+    },
+    {
+      "id": "CT_LATEST",
+      "meeting_code": "CT#114",
+      "wg_name": "CT",
+      "start_date": "2026-12-07",
+      "end_date": "2026-12-08",
+      "location": "Boston, USA",
+      "file": "data/CT_LATEST.json",
+      "source_files": [
+        "CP-263006.zip"
+      ],
+      "item_count": 393,
+      "last_synced_at": "2026-12-16 14:08 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
