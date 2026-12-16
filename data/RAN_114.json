@@ -6,7 +6,8 @@
     "wg_name": "RAN",
     "start_date": "",
     "end_date": "",
-    "location": ""
+    "location": "",
+    "experimental": true
   },
   "last_synced_at": "2026-12-16 17:13 (UTC+8)",
   "source_files": [
@@ -518,5 +519,6 @@
       "change_flag": "",
       "prev_schedule_info": ""
     }
-  ]
+  ],
+  "experimental": true
 }
