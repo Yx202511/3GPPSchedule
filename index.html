@@ -363,8 +363,13 @@
       if (targetWd === undefined) return "";
       const base = new Date(s + "T00:00:00Z");
       const baseWd = (base.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
-      const delta = (targetWd - baseWd + 7) % 7;
-      base.setUTCDate(base.getUTCDate() + delta);
+      if (baseWd === 6) {
+        const delta = (targetWd - baseWd + 7) % 7;
+        base.setUTCDate(base.getUTCDate() + delta);
+      } else {
+        // Anchor Mon..Sat to the same week's Monday (e.g. Tue Dec 8 start -> Mon is Dec 7, not Dec 14)
+        base.setUTCDate(base.getUTCDate() + (targetWd - baseWd));
+      }
       return base.toISOString().slice(0, 10);
     }
 

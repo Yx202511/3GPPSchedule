@@ -5,7 +5,9 @@
     "offline",
     "timeplan",
     "time_plan",
-    "breakout"
+    "breakout",
+    "timetable",
+    "allocation"
   ],
   "meetings": [
     {
@@ -30,7 +32,9 @@
         "schedule",
         "offline",
         "timeplan",
-        "agenda"
+        "agenda",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN/"
@@ -58,7 +62,9 @@
         "schedule",
         "offline",
         "timeplan",
-        "breakout"
+        "breakout",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN1/"
@@ -86,7 +92,9 @@
         "schedule",
         "offline",
         "timeplan",
-        "breakout"
+        "breakout",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN2/"
@@ -115,7 +123,9 @@
         "offline",
         "timeplan",
         "breakout",
-        "agenda"
+        "agenda",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN3/"
@@ -143,7 +153,9 @@
         "schedule",
         "offline",
         "timeplan",
-        "breakout"
+        "breakout",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN4/"
@@ -170,7 +182,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN5/"
@@ -197,7 +211,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN6/"
@@ -225,7 +241,9 @@
         "schedule",
         "offline",
         "timeplan",
-        "agenda"
+        "agenda",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA/"
@@ -252,7 +270,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA1/"
@@ -280,7 +300,9 @@
         "schedule",
         "offline",
         "timeplan",
-        "breakout"
+        "breakout",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA2/"
@@ -307,7 +329,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA3/"
@@ -334,7 +358,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA4/"
@@ -361,7 +387,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA5/"
@@ -388,7 +416,9 @@
       "keywords": [
         "schedule",
         "offline",
-        "timeplan"
+        "timeplan",
+        "timetable",
+        "allocation"
       ],
       "live_sync_urls": [
         "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA6/"

@@ -3,12 +3,12 @@
 """
 sync_3gpp_schedule.py — GitHub Actions 定时直连 3GPP FTP 自动抓取并解析会议 Schedule
 ====================================================================================
-支持全系列工作组主流格式：
+全面适配 3GPP 各工作组（RAN/SA/CT）主流 Schedule 格式：
   - RAN1: 多轨道并行矩阵表（Online 3轨 / Offline 2轨 × Mon~Fri 合并表头 + 表格前标题识别 Online/Offline）
-  - RAN2: 单日分组行（Monday~Friday 整行横跨）× Main room / Brk 1~3 room
-  - RAN3: Agenda 文档内嵌简洁 Schedule 矩阵（排除大段 TDoc 列表与颜色图例表）
+  - RAN2: 单日分组行（Monday~Friday 整行横跨）× Main Room / Brk 1~3 Room
+  - RAN3: Agenda 文档内嵌简洁 Schedule 矩阵（自动排除大段 TDoc 审批表、颜色图例与行政注册表）
   - RAN4: PowerPoint (.pptx) 每页一天矩阵表（幻灯片标题含 Monday~Friday + Venue/Time 表头）
-  - SA/CT: 标准清单表与 Excel 多 Sheet 日程表
+  - SA/CT 全会与子组: 双行复合表头（星期 + 日期）、Time Allocation、Excel 多 Sheet（支持 Start/End 分列及 time 对象）
 """
 
 from __future__ import annotations
@@ -22,12 +22,14 @@ import os
 import re
 import urllib.parse
 import zipfile
-from datetime import datetime, timedelta, timezone
+from collections import defaultdict, deque
+from datetime import date, datetime, time, timedelta, timezone
+from html.parser import HTMLParser as _StdHTMLParser
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from html.parser import HTMLParser as _StdHTMLParser
 import requests
+
 try:
     from bs4 import BeautifulSoup
 except ImportError:
@@ -40,12 +42,8 @@ except ImportError:
 
 try:
     from docx import Document as DocxDocument
-    from docx.table import Table as DocxTable
-    from docx.text.paragraph import Paragraph as DocxParagraph
 except ImportError:
     DocxDocument = None  # type: ignore
-    DocxTable = None  # type: ignore
-    DocxParagraph = None  # type: ignore
 
 try:
     from pptx import Presentation as PptxPresentation
@@ -69,9 +67,15 @@ WEEKDAY_MAP = {
 }
 WEEKDAY_CANON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
+# 支持 09:00-10:30 / 09.00~10.30 / 09h00-10h30 / 9:00am-10:30am / 09:00:00-10:30:00
 TIME_SLOT_RE = re.compile(
-    r"(?:^|\b)([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—~to]+\s*([01]?\d|2[0-3])[:\.]([0-5]\d)(?:\b|$)",
+    r"(?:^|[^0-9])([01]?\d|2[0-3])[:\.h]([0-5]\d)(?::[0-5]\d)?\s*(am|pm)?\s*(?:[-–—~]|to)+\s*"
+    r"([01]?\d|2[0-3])[:\.h]([0-5]\d)(?::[0-5]\d)?\s*(am|pm)?(?=$|[^0-9])",
     re.IGNORECASE,
+)
+# 兼容四位数字军用时间（如 0900-1030）
+TIME_4D_SLOT_RE = re.compile(
+    r"\b([01]\d|2[0-3])([0-5]\d)\s*[-–—~]\s*([01]\d|2[0-3])([0-5]\d)\b"
 )
 AGENDA_RE = re.compile(
     r"(?:(?:AI|Agenda(?:\s*Item)?)\s*[:#]?\s*|\[)(\d+(?:\.\d+){1,4})(?:\])?",
@@ -79,15 +83,39 @@ AGENDA_RE = re.compile(
 )
 BARE_AGENDA_RE = re.compile(r"(?:^|[\s\.])([1-9]\d?(?:\.\d+){1,3})\b")
 DATE_ISO_RE = re.compile(r"\b(20\d{2})[-/\.](\d{1,2})[-/\.](\d{1,2})\b")
-DATE_MD_RE = re.compile(
-    r"\b(\d{1,2})\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|"
-    r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})\b",
+DATE_MDY_RE = re.compile(
+    r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:[,\s]+(20\d{2}))?\b|"
+    r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})(?:st|nd|rd|th)?(?:[,\s]+(20\d{2}))?\b",
     re.IGNORECASE,
 )
 MONTH_MAP = {
     "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
     "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
 }
+
+NON_ROOM_HEADERS = {
+    "", "no", "#", "registration", "deadline", "deadlines", "comments", "comment",
+    "notes", "note", "status", "remark", "remarks", "duration", "mins", "min",
+    "1", "2", "3", "4", "5",
+}
+
+NON_SESSION_EXACT_RE = re.compile(
+    r"^(?:"
+    r"-+|—+|/+|n/?a|tbd|free|empty|none|blank|6gr|"
+    r"no\s+(?:meeting|session|sessions|plenary|breakout)s?|"
+    r"(?:morning|afternoon|evening|mid-?morning|mid-?afternoon)?\s*(?:coffee|tea|refreshment)\s*(?:break)?|"
+    r"(?:coffee|tea|lunch|plenary|short|health)\s*break|"
+    r"lunch(?:\s+break)?|early\s+dinner|dinner|welcome\s+reception|social\s+event|"
+    r"end\s+of\s+(?:meeting|day|session)|all\s+sessions\s+end.*"
+    r")[\.\*\s]*$",
+    re.IGNORECASE,
+)
+
+ADMIN_DEADLINE_RE = re.compile(
+    r"\b(?:document\s+number\s+request|tdoc\s+submission\s+deadline|meeting\s+registration|"
+    r"start\s+of\s+meeting|close\s+of\s+meeting|blue\s+6g)\b",
+    re.IGNORECASE,
+)
 
 
 def now_bj_str() -> str:
@@ -102,7 +130,7 @@ def nat_sort_key(s: str) -> List[Any]:
 def make_session() -> requests.Session:
     sess = requests.Session()
     sess.headers.update({
-        "User-Agent": "Mozilla/5.0 (compatible; 3GPP-Schedule-AutoSync/1.1; +https://github.com/)"
+        "User-Agent": "Mozilla/5.0 (compatible; 3GPP-Schedule-AutoSync/1.2; +https://github.com/)"
     })
     return sess
 
@@ -124,22 +152,24 @@ def _extract_links_with_context(html_text: str) -> List[Tuple[str, str]]:
             self.rows: List[Tuple[str, str]] = []
             self._cur_href: Optional[str] = None
             self._cur_buf: List[str] = []
+
         def handle_starttag(self, tag, attrs):
-            tl = tag.lower()
-            if tl == "a":
+            if tag.lower() == "a":
                 if self._cur_href is not None:
                     self.rows.append((self._cur_href, " ".join(self._cur_buf)))
                 self._cur_href = (dict(attrs).get("href") or "").strip()
                 self._cur_buf = []
+
         def handle_endtag(self, tag):
-            tl = tag.lower()
-            if tl in ("tr", "li", "p", "br") and self._cur_href is not None:
+            if tag.lower() in ("tr", "li", "p", "br") and self._cur_href is not None:
                 self.rows.append((self._cur_href, " ".join(self._cur_buf)))
                 self._cur_href = None
                 self._cur_buf = []
+
         def handle_data(self, data):
             if self._cur_href is not None:
                 self._cur_buf.append(data.strip())
+
         def finish(self):
             if self._cur_href is not None:
                 self.rows.append((self._cur_href, " ".join(self._cur_buf)))
@@ -207,7 +237,6 @@ def version_rank(filename: str, date_str: str = "") -> Tuple[int, int, str, List
 
 def classify_schedule_bucket(filename: str) -> str:
     low = filename.lower()
-    # 若文件名同时包含 online 和 offline（如 "Draft RAN1#127 online and offline schedules - v02.docx"），归入 online 主合并文件
     if "online" in low:
         return "online"
     if "offline" in low or "breakout" in low or "adhoc" in low or "ad-hoc" in low:
@@ -220,9 +249,10 @@ def _infer_meeting_code_from_filename(filename: str, wg_name: str, fallback_code
     if not wg:
         return fallback_code
     stem = Path(filename).stem
-    # 匹配如 RAN2#137 / RAN2-136 / R2_136 / R2-135bis / TSGR2_137
+    alias_r = f"R{wg[3:]}" if wg.startswith("RAN") and len(wg) > 3 else wg
+    alias_s = f"S{wg[2:]}" if wg.startswith("SA") and len(wg) > 2 else wg
     m = re.search(
-        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{re.escape(wg)}|R{re.escape(wg[3:]) if wg.startswith('RAN') and len(wg)>3 else re.escape(wg)}|S{re.escape(wg[2:]) if wg.startswith('SA') and len(wg)>2 else re.escape(wg)})[#_\-\s]?(\d{{2,4}}[a-z]*)(?:[^A-Za-z0-9]|$)",
+        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{re.escape(wg)}|{re.escape(alias_r)}|{re.escape(alias_s)})[#_\-\s]?(\d{{2,4}}[a-z]*)(?:[^A-Za-z0-9]|$)",
         stem,
         re.IGNORECASE,
     )
@@ -323,7 +353,6 @@ def discover_candidate_files(
         lst = buckets.get(b_name) or []
         if not lst:
             continue
-        # 综合比较文件修改日期与版本号（vXX / rXX），会中临时目录若版本更新自动胜出
         lst.sort(key=lambda x: (x.get("date_str", ""), version_rank(x["name"], x.get("date_str", ""))), reverse=True)
         top = dict(lst[0])
         top["bucket"] = b_name
@@ -365,8 +394,27 @@ def unpack_file_bytes(filename: str, raw_bytes: bytes) -> List[Tuple[str, bytes]
 
 
 # ==============================================================================
-# 通用 Schedule 表格解析引擎（全面适配 RAN1 / RAN2 / RAN3 / RAN4 / SA 格式）
+# 通用 Schedule 表格解析引擎（全工作组自适应 + 严格日程门禁）
 # ==============================================================================
+def is_non_session_cell(text: str) -> bool:
+    s = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not s:
+        return True
+    if ADMIN_DEADLINE_RE.search(s):
+        return True
+    # 剥离尾部的冒号时间段或括号时长（如 "Morning coffee break: 10:30 ~ 11:00" / "Lunch break (90 min)"）后再判别纯休息单元格
+    s_core = re.sub(
+        r"[:：\s]*\(?\b[01]?\d[:\.][0-5]\d\s*[-–—~to]+\s*[01]?\d[:\.][0-5]\d\)?\s*$",
+        "",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s_core = re.sub(r"\s*\(\s*\d+\s*(?:min|mins|h|hr)?\s*\)\s*$", "", s_core, flags=re.IGNORECASE).strip(" :：-")
+    if not s_core or NON_SESSION_EXACT_RE.match(s_core):
+        return True
+    return False
+
+
 def detect_weekday(text: str) -> Optional[int]:
     s = str(text or "").strip().lower()
     if not s:
@@ -378,6 +426,25 @@ def detect_weekday(text: str) -> Optional[int]:
     if m_day:
         return int(m_day.group(1)) - 1
     return None
+
+
+def _weekday_date_in_meeting_week(wd: int, meeting_start_date: str) -> str:
+    """将 Mon(0)..Sun(6) 映射到会议所在同一周的精确日期（周二开会时周一为 start-1 天，避免跳到下周一）"""
+    if not re.match(r"^20\d{2}-\d{2}-\d{2}$", meeting_start_date or ""):
+        return ""
+    try:
+        base = datetime.strptime(meeting_start_date, "%Y-%m-%d")
+        base_wd = base.weekday()
+        if base_wd == 6:  # 周日开会（如周日晚间开幕），Mon..Fri 属于紧接着的新一周
+            delta = (wd - base_wd) % 7
+            dt = base + timedelta(days=delta)
+        else:
+            # 周一至周六开会（含全会常见的周二至周五）：锚定同一周的周一
+            week_monday = base - timedelta(days=base_wd)
+            dt = week_monday + timedelta(days=wd)
+        return dt.strftime("%Y-%m-%d")
+    except ValueError:
+        return ""
 
 
 def infer_schedule_date(text: str, meeting_start_date: str) -> Tuple[str, str]:
@@ -392,14 +459,18 @@ def infer_schedule_date(text: str, meeting_start_date: str) -> Tuple[str, str]:
             pass
 
     ref_year = int(meeting_start_date[:4]) if re.match(r"^20\d{2}-", meeting_start_date or "") else datetime.now().year
-    md_m = DATE_MD_RE.search(s)
+    md_m = DATE_MDY_RE.search(s)
     if md_m:
         if md_m.group(1) and md_m.group(2):
-            day_n, mon_n = int(md_m.group(1)), MONTH_MAP[md_m.group(2).lower()[:3]]
+            day_n = int(md_m.group(1))
+            mon_n = MONTH_MAP[md_m.group(2).lower()[:3]]
+            yr_n = int(md_m.group(3)) if md_m.group(3) else ref_year
         else:
-            mon_n, day_n = MONTH_MAP[md_m.group(3).lower()[:3]], int(md_m.group(4))
+            mon_n = MONTH_MAP[md_m.group(4).lower()[:3]]
+            day_n = int(md_m.group(5))
+            yr_n = int(md_m.group(6)) if md_m.group(6) else ref_year
         try:
-            dt = datetime(ref_year, mon_n, day_n)
+            dt = datetime(yr_n, mon_n, day_n)
             return WEEKDAY_CANON[dt.weekday()], dt.strftime("%Y-%m-%d")
         except ValueError:
             pass
@@ -407,36 +478,47 @@ def infer_schedule_date(text: str, meeting_start_date: str) -> Tuple[str, str]:
     wd = detect_weekday(s)
     if wd is not None:
         day_lbl = WEEKDAY_CANON[wd]
-        if re.match(r"^20\d{2}-\d{2}-\d{2}$", meeting_start_date or ""):
-            try:
-                base = datetime.strptime(meeting_start_date, "%Y-%m-%d")
-                delta = (wd - base.weekday()) % 7
-                dt = base + timedelta(days=delta)
-                return day_lbl, dt.strftime("%Y-%m-%d")
-            except ValueError:
-                pass
-        return day_lbl, ""
+        ymd = _weekday_date_in_meeting_week(wd, meeting_start_date)
+        return day_lbl, ymd
     return s[:16], ""
 
 
+def _to_24h(h: int, ampm: Optional[str]) -> int:
+    if not ampm:
+        return h
+    ap = ampm.lower()
+    if ap == "pm" and h < 12:
+        return h + 12
+    if ap == "am" and h == 12:
+        return 0
+    return h
+
+
 def normalize_time_slot(text: str) -> str:
-    # 将换行、空格压缩后再匹配跨行时间（如 RAN1 的 "08:00\n~\n10:30"）
     compact = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not compact:
+        return ""
     m = TIME_SLOT_RE.search(compact)
     if m:
-        sh, sm, eh, em = int(m.group(1)), m.group(2), int(m.group(3)), m.group(4)
-        return f"{sh:02d}:{sm}-{eh:02d}:{em}"
-    # 兼容 RAN3 的 "08:00 / 08:30" 或 "19:00 / 20:00"
+        sh = _to_24h(int(m.group(1)), m.group(3))
+        sm = m.group(2)
+        eh = _to_24h(int(m.group(4)), m.group(6))
+        em = m.group(5)
+        if 0 <= sh <= 23 and 0 <= eh <= 23:
+            return f"{sh:02d}:{sm}-{eh:02d}:{em}"
+    m4 = TIME_4D_SLOT_RE.search(compact)
+    if m4:
+        return f"{int(m4.group(1)):02d}:{m4.group(2)}-{int(m4.group(3)):02d}:{m4.group(4)}"
     m_slash = re.match(r"^([01]?\d|2[0-3])[:\.]([0-5]\d)\s*/\s*([01]?\d|2[0-3])[:\.]([0-5]\d)$", compact)
     if m_slash:
         return f"{int(m_slash.group(1)):02d}:{m_slash.group(2)}-{int(m_slash.group(3)):02d}:{m_slash.group(4)}"
-    # 兼容 RAN3/RAN4 的 "09:00" 或 "14:00-EOM" 单点/收尾时间
     m_eom = re.search(r"\b([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—~]\s*(EOM|End)\b", compact, re.IGNORECASE)
     if m_eom:
         return f"{int(m_eom.group(1)):02d}:{m_eom.group(2)}-EOM"
-    m_single = re.match(r"^([01]?\d|2[0-3])[:\.]([0-5]\d)$", compact)
+    m_single = re.match(r"^([01]?\d|2[0-3])[:\.h]([0-5]\d)(?::[0-5]\d)?\s*(am|pm)?$", compact, re.IGNORECASE)
     if m_single:
-        return f"{int(m_single.group(1)):02d}:{m_single.group(2)}"
+        sh = _to_24h(int(m_single.group(1)), m_single.group(3))
+        return f"{sh:02d}:{m_single.group(2)}"
     return ""
 
 
@@ -470,7 +552,6 @@ def extract_agenda_and_chair(topic_text: str) -> Tuple[str, str]:
         chair = mc.group(1).strip()
     else:
         first_line = txt.split("\n")[0].strip()
-        # 兼容 RAN1 Offline 单元格首行如 "Xiaodong (80)" 或 "Sorour (150)"
         m_lead = re.match(r"^([A-Z][a-z]{2,18})\s*\(\d+\)", first_line)
         if m_lead and m_lead.group(1).lower() not in ("break", "lunch", "sweep", "note", "offline", "online"):
             chair = m_lead.group(1).strip()
@@ -479,6 +560,16 @@ def extract_agenda_and_chair(topic_text: str) -> Tuple[str, str]:
             if mp:
                 chair = mp.group(1).strip()
     return ", ".join(agendas[:6]), chair
+
+
+def _row_has_distinct_dates(row: List[str]) -> bool:
+    vals = {c.strip().lower() for c in row if c.strip() and (DATE_ISO_RE.search(c) or DATE_MDY_RE.search(c))}
+    return len(vals) >= 2
+
+
+def _row_has_distinct_weekdays(row: List[str]) -> bool:
+    wds = {detect_weekday(c) for c in row if detect_weekday(c) is not None}
+    return len(wds) >= 3
 
 
 def parse_2d_table(
@@ -492,7 +583,6 @@ def parse_2d_table(
     if len(cleaned_rows) < 2:
         return []
 
-    # 跳过非日程表（如 Agenda 主文档中的 TDoc 审批表、重要日期/注册截止表、颜色图例表、Future meeting dates 表）
     first_row_joined = " ".join(cleaned_rows[0]).lower()
     if ("tdoc" in first_row_joined and "comments" in first_row_joined) or ("venue" in first_row_joined and "dates" in first_row_joined and "location" in first_row_joined):
         return []
@@ -500,16 +590,18 @@ def parse_2d_table(
         return []
     if len(cleaned_rows[0]) == 1 and len(cleaned_rows) <= 8:
         return []
-    if any("r3-xxxxxx" in r[0].lower() or "r2-xxxxxx" in r[0].lower() or "r1-xxxxxx" in r[0].lower() for r in cleaned_rows[:3] if r):
+    if any(re.search(r"\b(?:r[1-5]|s[1-6]|c[1-6]|sp|rp|cp)-xxxxxx\b", r[0].lower()) for r in cleaned_rows[:3] if r):
         return []
 
-    # 严格日程表门禁：整张表必须至少包含 2 个有效时间段（如 09:00-10:30 或 09:00），否则视为普通行政/日期说明表直接跳过
+    # 严格日程表门禁：整张表必须包含至少 2 个有效时间段（或 Mon~Fri 矩阵表头 + 时间点），杜绝把普通大纲/注册截止表当成日程
     all_cells_text = " ".join(" ".join(r) for r in cleaned_rows)
-    time_hits = TIME_SLOT_RE.findall(re.sub(r"\s+", " ", all_cells_text))
+    compact_all = re.sub(r"\s+", " ", all_cells_text)
+    time_hits = TIME_SLOT_RE.findall(compact_all) + TIME_4D_SLOT_RE.findall(compact_all)
     if len(time_hits) < 2:
-        # 仅当存在多列 Mon~Fri 表头且有单点时间（如 RAN3 的 09:00）时放行
         has_wd_hdr = any(sum(1 for c in r if detect_weekday(c) is not None) >= 3 for r in cleaned_rows[:3])
-        if not has_wd_hdr:
+        has_single_t = any(normalize_time_slot(r[0]) for r in cleaned_rows[1:] if r)
+        has_split_se = any(("start" in " ".join(r).lower() and "end" in " ".join(r).lower()) for r in cleaned_rows[:4])
+        if not ((has_wd_hdr and has_single_t) or has_split_se):
             return []
 
     header_idx = 0
@@ -517,14 +609,30 @@ def parse_2d_table(
     for i in range(min(6, len(cleaned_rows))):
         joined = " ".join(cleaned_rows[i]).lower()
         score = 0
-        for kw in ("time", "venue", "day", "date", "room", "session", "agenda", "topic", "main", "breakout", "brk", "chair", "mon", "tue", "wed", "thu", "fri"):
+        for kw in ("time", "start", "end", "venue", "day", "date", "room", "session", "agenda", "topic", "main", "breakout", "brk", "chair", "mon", "tue", "wed", "thu", "fri"):
             if kw in joined:
                 score += 1
         if score > best_score:
             best_score = score
             header_idx = i
 
-    headers = cleaned_rows[header_idx]
+    headers = list(cleaned_rows[header_idx])
+    data_start_idx = header_idx + 1
+
+    # 兼容双行复合表头（常见于 SA 全会 / SA2 / RAN 全会：第 1 行 Mon~Fri，第 2 行 07 Dec ~ 11 Dec 或会场名）
+    if data_start_idx < len(cleaned_rows):
+        nxt = cleaned_rows[data_start_idx]
+        nxt_has_times = any(normalize_time_slot(c) for c in nxt[:2])
+        if not nxt_has_times and (_row_has_distinct_dates(nxt) or _row_has_distinct_weekdays(nxt)):
+            merged_hdr = []
+            max_len = max(len(headers), len(nxt))
+            for ci in range(max_len):
+                h1 = headers[ci] if ci < len(headers) else ""
+                h2 = nxt[ci] if ci < len(nxt) else ""
+                merged_hdr.append(f"{h1} {h2}".strip() if (h1 and h2 and h1.lower() != h2.lower()) else (h1 or h2))
+            headers = merged_hdr
+            data_start_idx += 1
+
     h_low = [h.lower() for h in headers]
 
     def find_col(kws: Tuple[str, ...]) -> int:
@@ -535,6 +643,8 @@ def parse_2d_table(
 
     col_day = find_col(("day", "date", "日期", "星期"))
     col_time = find_col(("time", "slot", "venue", "时间", "时段"))
+    col_start = find_col(("start", "from", "开始"))
+    col_end = find_col(("end", "until", "结束"))
     col_room = find_col(("room", "location", "会场", "track"))
     col_agenda = find_col(("agenda", "ai ", "议题号"))
     col_topic = find_col(("topic", "subject", "title", "content", "discussion", "课题", "内容"))
@@ -544,23 +654,29 @@ def parse_2d_table(
     items: List[Dict[str, Any]] = []
 
     # ==========================================================================
-    # 模式 B：列为 Mon ~ Fri 的日程矩阵（支持 RAN1 多轨道合并表头如 Monday×3 & RAN3 单列 Mon~Fri）
+    # 模式 B：列为 Mon ~ Fri（或明确日期列）的日程矩阵（RAN1 多轨道 / RAN3 / SA 全会）
     # ==========================================================================
     header_weekdays = [detect_weekday(h) for h in headers]
-    if sum(1 for w in header_weekdays if w is not None) >= 3:
-        # 统计每个星期几在表头中连续出现的列数（用于给 RAN1 的 3 轨分配 Track 1/2/3）
-        wd_total_cols: Dict[int, int] = {}
-        for w in header_weekdays:
-            if w is not None:
-                wd_total_cols[w] = wd_total_cols.get(w, 0) + 1
-        wd_col_seq: Dict[int, int] = {}
+    header_has_date = [bool(DATE_ISO_RE.search(h) or DATE_MDY_RE.search(h)) for h in headers]
+    day_col_indices = [ci for ci in range(len(headers)) if header_weekdays[ci] is not None or header_has_date[ci]]
+    distinct_hdr_days = {
+        f"wd_{header_weekdays[ci]}" if header_weekdays[ci] is not None else headers[ci].strip().lower()
+        for ci in day_col_indices
+    }
+
+    if len(distinct_hdr_days) >= 3:
+        # 统计每个星期几在表头中出现的列数（用于给 RAN1 的 3 轨分配 Main / Breakout / Offline Track）
+        wd_total_cols: Dict[str, int] = {}
+        for ci in day_col_indices:
+            k = str(header_weekdays[ci]) if header_weekdays[ci] is not None else headers[ci].lower()
+            wd_total_cols[k] = wd_total_cols.get(k, 0) + 1
+        wd_col_seq: Dict[str, int] = {}
         col_track_name: Dict[int, str] = {}
-        for ci, w in enumerate(header_weekdays):
-            if w is None:
-                continue
-            seq = wd_col_seq.get(w, 0) + 1
-            wd_col_seq[w] = seq
-            if wd_total_cols.get(w, 1) > 1:
+        for ci in day_col_indices:
+            k = str(header_weekdays[ci]) if header_weekdays[ci] is not None else headers[ci].lower()
+            seq = wd_col_seq.get(k, 0) + 1
+            wd_col_seq[k] = seq
+            if wd_total_cols.get(k, 1) > 1:
                 if default_session_type == "Offline":
                     col_track_name[ci] = f"Offline Track {seq}"
                 else:
@@ -569,36 +685,39 @@ def parse_2d_table(
                 col_track_name[ci] = "Offline Room" if default_session_type == "Offline" else "Main Room"
 
         cur_time = ""
-        for row in cleaned_rows[header_idx + 1:]:
-            row_joined = " ".join(c for c in row if c).strip()
-            if not row_joined:
-                continue
-            # 过滤全行横跨的茶歇、午休、晚宴与结束声明行
-            if re.match(r"^(morning coffee|afternoon coffee|lunch|coffee|tea|early dinner|all sessions end|blue\s+6g)\b", row_joined, re.IGNORECASE):
+        for row in cleaned_rows[data_start_idx:]:
+            non_empty = [c for c in row if c]
+            if not non_empty:
                 continue
 
             ts = normalize_time_slot(row[0]) if row else ""
             if not ts and len(row) > 1:
                 ts = normalize_time_slot(row[1])
+            if not ts and col_start >= 0 and col_end >= 0 and col_start < len(row) and col_end < len(row):
+                ts = normalize_time_slot(f"{row[col_start]}-{row[col_end]}")
             if ts:
                 cur_time = ts
 
+            # 若整行非时间单元格全都是茶歇/无会议，跳过整行
+            content_cells = [row[ci].strip() for ci in day_col_indices if ci < len(row) and row[ci].strip()]
+            if content_cells and all(is_non_session_cell(c) for c in content_cells):
+                continue
+
             seen_in_row = set()
-            for ci, wd in enumerate(header_weekdays):
-                if wd is None or ci >= len(row):
+            for ci in day_col_indices:
+                if ci >= len(row):
                     continue
                 val = row[ci].strip()
-                if not val or val in ("-", "—", "/", "N/A", "6GR"):
+                if is_non_session_cell(val):
                     continue
-                if re.match(r"^(lunch|coffee|tea|break|early dinner|end of meeting)\b", val, re.IGNORECASE):
-                    continue
-                # 合并单元格在 python-docx 中会复制到每一列，同一时段相同内容仅保留一次（保留最早轨道）
-                dedup_sig = (wd, cur_time, val)
+                wd_key = header_weekdays[ci] if header_weekdays[ci] is not None else ci
+                dedup_sig = (wd_key, cur_time, val)
                 if dedup_sig in seen_in_row:
                     continue
                 seen_in_row.add(dedup_sig)
 
                 day_lbl, sch_date = infer_schedule_date(headers[ci], meeting_start_date)
+                eff_time = normalize_time_slot(val) or cur_time
                 ext_ag, ext_ch = extract_agenda_and_chair(val)
                 room_lbl = col_track_name.get(ci, "Main Room")
                 s_type = "Offline" if ("offline" in val.lower() or "offline" in room_lbl.lower() or default_session_type == "Offline") else "Online"
@@ -606,7 +725,7 @@ def parse_2d_table(
                     "day_label": day_lbl,
                     "schedule_date": sch_date,
                     "day_display": f"{sch_date} {day_lbl}".strip() if sch_date else day_lbl,
-                    "time_slot": normalize_time_slot(val) or cur_time,
+                    "time_slot": eff_time,
                     "room": room_lbl,
                     "session_type": s_type,
                     "agenda_item": ext_ag,
@@ -618,32 +737,44 @@ def parse_2d_table(
         return items
 
     # ==========================================================================
-    # 模式 A：清单列表（显式有 Topic 列且有 Room/Agenda 列）
+    # 模式 A：清单列表（显式有 Topic 列且有 Room/Agenda 列，支持 Start+End 分列）
     # ==========================================================================
     if col_topic != -1 and (col_room != -1 or col_agenda != -1):
         cur_day_raw = forced_day_hint
         cur_time = ""
-        for row in cleaned_rows[header_idx + 1:]:
+        for row in cleaned_rows[data_start_idx:]:
             def cell(ci: int) -> str:
                 return row[ci] if (0 <= ci < len(row)) else ""
             d_raw = cell(col_day) or cur_day_raw
             if cell(col_day):
                 cur_day_raw = cell(col_day)
-            t_raw = normalize_time_slot(cell(col_time)) or cell(col_time) or cur_time
-            if cell(col_time):
-                cur_time = normalize_time_slot(cell(col_time)) or cell(col_time)
+
+            raw_t_cell = cell(col_time)
+            if not raw_t_cell and col_start >= 0 and col_end >= 0:
+                s_v, e_v = cell(col_start), cell(col_end)
+                if s_v and e_v:
+                    raw_t_cell = f"{s_v}-{e_v}"
+                elif s_v:
+                    raw_t_cell = s_v
+
+            t_norm = normalize_time_slot(raw_t_cell)
+            if t_norm:
+                cur_time = t_norm
+            t_raw = t_norm or cur_time
+
             topic = cell(col_topic)
             agenda = cell(col_agenda)
             if not topic and not agenda:
                 continue
-            if re.match(r"^(lunch|coffee|break|tea)\b", topic, re.IGNORECASE):
+            if is_non_session_cell(topic):
                 continue
-            if not normalize_time_slot(t_raw):
-                continue
-            if re.search(r"\b(document number request|tdoc submission deadline|meeting registration|start of meeting|close of meeting)\b", topic, re.IGNORECASE):
+            if not t_raw:
                 continue
             day_lbl, sch_date = infer_schedule_date(d_raw, meeting_start_date)
-            room = normalize_room_label(cell(col_room)) if cell(col_room) else ("Offline Room" if default_session_type == "Offline" else "Main Room")
+            room_raw = cell(col_room)
+            if room_raw.strip().lower() in NON_ROOM_HEADERS:
+                room_raw = ""
+            room = normalize_room_label(room_raw) if room_raw else ("Offline Room" if default_session_type == "Offline" else "Main Room")
             ext_ag, ext_ch = extract_agenda_and_chair(topic)
             s_type = default_session_type
             type_hint = f"{cell(col_type)} {room} {topic}".lower()
@@ -669,42 +800,45 @@ def parse_2d_table(
     # ==========================================================================
     # 模式 C：行=Day/Time × 列=Main room / Breakout rooms 矩阵（RAN2 Word & RAN4 PPTX）
     # ==========================================================================
-    skip_cols = {c for c in (col_day, col_time) if c >= 0}
+    skip_cols = {c for c in (col_day, col_time, col_start, col_end) if c >= 0}
     if not skip_cols:
         skip_cols = {0}
-        if len(headers) >= 3 and any(normalize_time_slot(r[1]) for r in cleaned_rows[header_idx + 1:header_idx + 6] if len(r) > 1):
+        if len(headers) >= 3 and any(normalize_time_slot(r[1]) for r in cleaned_rows[data_start_idx:data_start_idx + 6] if len(r) > 1):
             skip_cols.add(1)
             col_day, col_time = 0, 1
         else:
             col_time = 0
 
-    non_room_headers = {"", "no", "#", "registration", "deadline", "comments", "comment", "notes", "note", "status", "remark", "remarks", "1", "2", "3", "4", "5"}
     room_cols = [
         (i, normalize_room_label(headers[i] or f"Room {i}"))
         for i in range(len(headers))
-        if i not in skip_cols and headers[i].strip().lower() not in non_room_headers
+        if i not in skip_cols and headers[i].strip().lower() not in NON_ROOM_HEADERS
     ]
     cur_day_raw = forced_day_hint
     cur_time = ""
 
-    for row in cleaned_rows[header_idx + 1:]:
+    for row in cleaned_rows[data_start_idx:]:
         non_empty = [c for c in row if c]
         if not non_empty:
             continue
         # 整行合并的星期标题行（如 RAN2 的 "Monday" ~ "Friday"）
-        if len(set(non_empty)) == 1 and (detect_weekday(non_empty[0]) is not None or DATE_ISO_RE.search(non_empty[0]) or DATE_MD_RE.search(non_empty[0])):
+        if len(set(non_empty)) == 1 and (detect_weekday(non_empty[0]) is not None or DATE_ISO_RE.search(non_empty[0]) or DATE_MDY_RE.search(non_empty[0])):
             cur_day_raw = non_empty[0]
             continue
 
         if col_day >= 0 and col_day < len(row) and row[col_day]:
-            if detect_weekday(row[col_day]) is not None or DATE_ISO_RE.search(row[col_day]) or DATE_MD_RE.search(row[col_day]):
+            if detect_weekday(row[col_day]) is not None or DATE_ISO_RE.search(row[col_day]) or DATE_MDY_RE.search(row[col_day]):
                 cur_day_raw = row[col_day]
         if col_time >= 0 and col_time < len(row) and row[col_time]:
             ts = normalize_time_slot(row[col_time])
             if ts:
                 cur_time = ts
-            elif re.match(r"^(lunch|coffee|tea|break)\b", row[col_time], re.IGNORECASE):
+            elif is_non_session_cell(row[col_time]):
                 continue
+        elif col_start >= 0 and col_end >= 0 and col_start < len(row) and col_end < len(row):
+            ts = normalize_time_slot(f"{row[col_start]}-{row[col_end]}")
+            if ts:
+                cur_time = ts
         elif row and normalize_time_slot(row[0]):
             cur_time = normalize_time_slot(row[0])
 
@@ -715,9 +849,7 @@ def parse_2d_table(
             if ci >= len(row):
                 continue
             val = row[ci].strip()
-            if not val or val in ("-", "—", "/", "N/A"):
-                continue
-            if re.match(r"^(lunch|coffee|tea|break|plenary break|no session)\b", val, re.IGNORECASE):
+            if is_non_session_cell(val):
                 continue
             if (cur_time, val) in seen_in_row:
                 continue
@@ -725,8 +857,6 @@ def parse_2d_table(
 
             eff_time = normalize_time_slot(val) or cur_time
             if not eff_time:
-                continue
-            if re.search(r"\b(document number request|tdoc submission deadline|meeting registration|start of meeting|close of meeting)\b", val, re.IGNORECASE):
                 continue
             ext_ag, ext_ch = extract_agenda_and_chair(val)
             s_type = "Offline" if ("offline" in room_name.lower() or "ad hoc" in room_name.lower() or "ad-hoc" in room_name.lower() or "offline" in val.lower() or default_session_type == "Offline") else "Online"
@@ -752,7 +882,6 @@ def parse_docx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
     doc = DocxDocument(io.BytesIO(raw_bytes))
     all_items: List[Dict[str, Any]] = []
 
-    # 按文档实际流式顺序遍历段落与表格，识别每个表格上方最近的标题（区分 RAN1 的 Online vs Offline 表格）
     cur_section_type = default_type
     cur_day_hint = ""
     body_elems = list(doc.element.body.iterchildren())
@@ -784,7 +913,6 @@ def parse_pptx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
     prs = PptxPresentation(io.BytesIO(raw_bytes))
     all_items: List[Dict[str, Any]] = []
     for slide in prs.slides:
-        # 收集当前页所有非表格文本框的星期标题（RAN4 PPTX 每页顶部写着 Monday / Tuesday ...）
         slide_texts: List[str] = []
         tables = []
         for sh in slide.shapes:
@@ -808,6 +936,20 @@ def parse_pptx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
     return all_items
 
 
+def _format_excel_cell(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        if v.hour == 0 and v.minute == 0 and v.second == 0:
+            return v.strftime("%Y-%m-%d")
+        return v.strftime("%Y-%m-%d %H:%M")
+    if isinstance(v, date):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, time):
+        return v.strftime("%H:%M")
+    return str(v).strip()
+
+
 def parse_xlsx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> List[Dict[str, Any]]:
     if openpyxl is None:
         raise RuntimeError("未安装 openpyxl")
@@ -827,13 +969,10 @@ def parse_xlsx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
             max_r = min(ws.max_row or 0, 500)
             max_c = min(ws.max_column or 0, 30)
             for r_i in range(1, max_r + 1):
-                row_vals = []
-                for c_i in range(1, max_c + 1):
-                    v = merged_val.get((r_i, c_i), ws.cell(r_i, c_i).value)
-                    if isinstance(v, datetime):
-                        row_vals.append(v.strftime("%Y-%m-%d"))
-                    else:
-                        row_vals.append("" if v is None else str(v).strip())
+                row_vals = [
+                    _format_excel_cell(merged_val.get((r_i, c_i), ws.cell(r_i, c_i).value))
+                    for c_i in range(1, max_c + 1)
+                ]
                 grid.append(row_vals)
             s_type = "Offline" if "offline" in sheet_name.lower() else default_type
             all_items.extend(parse_2d_table(grid, start_date, s_type))
@@ -848,49 +987,118 @@ def parse_csv_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Lis
     return parse_2d_table(rows, start_date, default_type)
 
 
-
 def extract_meeting_meta_from_text(text: str) -> Dict[str, str]:
-    """从文档抬头段落提取真实会期（start_date / end_date）与地点（location）"""
+    """从文档抬头提取真实会期（支持双完整日期、跨月、同月、ISO）与真实举办地点"""
     out = {"start_date": "", "end_date": "", "location": ""}
     txt = str(text or "")
-    # 1) 匹配同月跨日：如 "24 – 28 Aug 2026" / "16-20 Nov 2026" / "Nov. 16-20, 2026" / "7 - 10 December 2026"
-    m1 = re.search(
-        r"\b(\d{1,2})\s*[-–—~to]+\s*(\d{1,2})\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[,\s]+(20\d{2})\b",
+
+    # 1) 双完整日期：如 "08 Dec 2026 - 11 Dec 2026" / "08 Dec 2026 to 11 Dec 2026"
+    m_full = re.search(
+        r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[,\s]+(20\d{2})"
+        r"\s*(?:[-–—~]|to|至)+\s*"
+        r"(\d{1,2})(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[,\s]+(20\d{2})\b",
         txt,
         re.IGNORECASE,
     )
-    if m1:
-        d1, d2, mon_s, yr_s = int(m1.group(1)), int(m1.group(2)), m1.group(3).lower()[:3], int(m1.group(4))
-        mo = MONTH_MAP.get(mon_s, 0)
-        if mo and 1 <= d1 <= d2 <= 31:
+    if m_full:
+        try:
+            d1 = datetime(int(m_full.group(3)), MONTH_MAP[m_full.group(2).lower()[:3]], int(m_full.group(1)))
+            d2 = datetime(int(m_full.group(6)), MONTH_MAP[m_full.group(5).lower()[:3]], int(m_full.group(4)))
+            if d1 <= d2:
+                out["start_date"], out["end_date"] = d1.strftime("%Y-%m-%d"), d2.strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+
+    # 2) ISO 日期区间：如 "2026-12-08 - 2026-12-11"
+    if not out["start_date"]:
+        m_iso = re.search(r"\b(20\d{2}-\d{2}-\d{2})\s*(?:[-–—~]|to|至)+\s*(20\d{2}-\d{2}-\d{2})\b", txt, re.IGNORECASE)
+        if m_iso and m_iso.group(1) <= m_iso.group(2):
+            out["start_date"], out["end_date"] = m_iso.group(1), m_iso.group(2)
+
+    # 3) 跨月区间：如 "30 Nov – 4 Dec 2026" / "Nov. 30 - Dec. 4, 2026"
+    if not out["start_date"]:
+        m_cm1 = re.search(
+            r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
+            r"\s*(?:[-–—~]|to)+\s*"
+            r"(\d{1,2})(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[,\s]+(20\d{2})\b",
+            txt,
+            re.IGNORECASE,
+        )
+        if m_cm1:
             try:
-                out["start_date"] = datetime(yr_s, mo, d1).strftime("%Y-%m-%d")
-                out["end_date"] = datetime(yr_s, mo, d2).strftime("%Y-%m-%d")
+                yr = int(m_cm1.group(5))
+                mo1, mo2 = MONTH_MAP[m_cm1.group(2).lower()[:3]], MONTH_MAP[m_cm1.group(4).lower()[:3]]
+                yr1 = yr - 1 if mo1 > mo2 else yr
+                d1 = datetime(yr1, mo1, int(m_cm1.group(1)))
+                d2 = datetime(yr, mo2, int(m_cm1.group(3)))
+                out["start_date"], out["end_date"] = d1.strftime("%Y-%m-%d"), d2.strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+    if not out["start_date"]:
+        m_cm2 = re.search(
+            r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})(?:st|nd|rd|th)?"
+            r"\s*(?:[-–—~]|to)+\s*"
+            r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})(?:st|nd|rd|th)?[,\s]+(20\d{2})\b",
+            txt,
+            re.IGNORECASE,
+        )
+        if m_cm2:
+            try:
+                yr = int(m_cm2.group(5))
+                mo1, mo2 = MONTH_MAP[m_cm2.group(1).lower()[:3]], MONTH_MAP[m_cm2.group(3).lower()[:3]]
+                yr1 = yr - 1 if mo1 > mo2 else yr
+                d1 = datetime(yr1, mo1, int(m_cm2.group(2)))
+                d2 = datetime(yr, mo2, int(m_cm2.group(4)))
+                out["start_date"], out["end_date"] = d1.strftime("%Y-%m-%d"), d2.strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+
+    # 4) 同月跨日：如 "24 – 28 Aug 2026" / "Nov. 16-20, 2026"
+    if not out["start_date"]:
+        m1 = re.search(
+            r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:[-–—~]|to)+\s*(\d{1,2})(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[,\s]+(20\d{2})\b",
+            txt,
+            re.IGNORECASE,
+        )
+        if m1:
+            try:
+                d1, d2, mo, yr = int(m1.group(1)), int(m1.group(2)), MONTH_MAP[m1.group(3).lower()[:3]], int(m1.group(4))
+                if 1 <= d1 <= d2 <= 31:
+                    out["start_date"] = datetime(yr, mo, d1).strftime("%Y-%m-%d")
+                    out["end_date"] = datetime(yr, mo, d2).strftime("%Y-%m-%d")
             except ValueError:
                 pass
     if not out["start_date"]:
         m2 = re.search(
-            r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})\s*[-–—~to]+\s*(\d{1,2})[,\s]+(20\d{2})\b",
+            r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})(?:st|nd|rd|th)?\s*(?:[-–—~]|to)+\s*(\d{1,2})(?:st|nd|rd|th)?[,\s]+(20\d{2})\b",
             txt,
             re.IGNORECASE,
         )
         if m2:
-            mon_s, d1, d2, yr_s = m2.group(1).lower()[:3], int(m2.group(2)), int(m2.group(3)), int(m2.group(4))
-            mo = MONTH_MAP.get(mon_s, 0)
-            if mo and 1 <= d1 <= d2 <= 31:
-                try:
-                    out["start_date"] = datetime(yr_s, mo, d1).strftime("%Y-%m-%d")
-                    out["end_date"] = datetime(yr_s, mo, d2).strftime("%Y-%m-%d")
-                except ValueError:
-                    pass
-    # 2) 匹配 "City, Country" 地点行（在日期之前或同一行）
-    for line in txt.splitlines()[:12]:
+            try:
+                mo, d1, d2, yr = MONTH_MAP[m2.group(1).lower()[:3]], int(m2.group(2)), int(m2.group(3)), int(m2.group(4))
+                if 1 <= d1 <= d2 <= 31:
+                    out["start_date"] = datetime(yr, mo, d1).strftime("%Y-%m-%d")
+                    out["end_date"] = datetime(yr, mo, d2).strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+
+    # 5) 匹配 "City, Country" 地点行（剥离后方附带的日期区间，如 "Calgary, Canada, Nov. 16-20, 2026"）
+    for line in txt.splitlines()[:18]:
         ln = line.strip()
-        if not ln or len(ln) > 90:
+        if not ln or len(ln) > 110:
             continue
-        ml = re.search(r"^([A-Z][A-Za-z\s\-]+,\s*[A-Z][A-Za-z\s\-]+?)(?:[,\s]+\d{1,2}\s*[-–]|$)", ln)
-        if ml and not re.search(r"(3GPP|TSG|Agenda|Source|Title|Document|Approval)", ml.group(1), re.IGNORECASE):
-            out["location"] = ml.group(1).strip().rstrip(",")
+        # 剔除行尾日期部分再匹配 City, Country
+        ln_nodate = re.sub(
+            r"[,\s]+(?:(?:\d{1,2}\s*[-–—~]|\d{1,2}\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))|"
+            r"(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{1,2})|20\d{2}-).*$",
+            "",
+            ln,
+            flags=re.IGNORECASE,
+        ).strip().rstrip(",")
+        ml = re.match(r"^([A-Z][A-Za-z\s\-]{1,30},\s*[A-Z][A-Za-z\s\-]{1,30})$", ln_nodate)
+        if ml and not re.search(r"(3GPP|TSG|Agenda|Source|Title|Document|Approval|Meeting|Session|Deadline|Schedule)", ml.group(1), re.IGNORECASE):
+            out["location"] = ml.group(1).strip()
             break
     return out
 
@@ -899,20 +1107,39 @@ def extract_file_meeting_meta(filename: str, raw_bytes: bytes) -> Dict[str, str]
     meta = {"start_date": "", "end_date": "", "location": ""}
     for sub_name, sub_bytes in unpack_file_bytes(filename, raw_bytes):
         low = sub_name.lower()
-        head_txt = ""
+        chunks: List[str] = []
         if low.endswith(".docx") and DocxDocument is not None:
             try:
                 doc = DocxDocument(io.BytesIO(sub_bytes))
-                head_txt = "\n".join(p.text.strip() for p in doc.paragraphs[:15] if p.text.strip())
+                for sec in doc.sections[:1]:
+                    chunks.extend(p.text.strip() for p in sec.header.paragraphs if p.text.strip())
+                chunks.extend(p.text.strip() for p in doc.paragraphs[:20] if p.text.strip())
+                if doc.tables:
+                    for row in doc.tables[0].rows[:6]:
+                        chunks.append(" ".join(c.text.strip() for c in row.cells if c.text.strip()))
             except Exception:
                 pass
         elif low.endswith(".pptx") and PptxPresentation is not None:
             try:
                 prs = PptxPresentation(io.BytesIO(sub_bytes))
                 if prs.slides:
-                    head_txt = "\n".join(sh.text_frame.text.strip() for sh in prs.slides[0].shapes if sh.has_text_frame)
+                    chunks.extend(sh.text_frame.text.strip() for sh in prs.slides[0].shapes if sh.has_text_frame and sh.text_frame.text.strip())
             except Exception:
                 pass
+        elif low.endswith((".xlsx", ".xlsm")) and openpyxl is not None:
+            try:
+                wb = openpyxl.load_workbook(io.BytesIO(sub_bytes), data_only=True)
+                try:
+                    ws = wb[wb.sheetnames[0]]
+                    for r_i in range(1, min((ws.max_row or 0) + 1, 12)):
+                        row_txt = " ".join(_format_excel_cell(ws.cell(r_i, c_i).value) for c_i in range(1, min((ws.max_column or 0) + 1, 10)))
+                        if row_txt.strip():
+                            chunks.append(row_txt.strip())
+                finally:
+                    wb.close()
+            except Exception:
+                pass
+        head_txt = "\n".join(c for c in chunks if c)
         if head_txt:
             cand = extract_meeting_meta_from_text(head_txt)
             if cand["start_date"] and not meta["start_date"]:
@@ -921,6 +1148,23 @@ def extract_file_meeting_meta(filename: str, raw_bytes: bytes) -> Dict[str, str]
             if cand["location"] and not meta["location"]:
                 meta["location"] = cand["location"]
     return meta
+
+
+def backfill_item_dates(items: List[Dict[str, Any]], meeting_start_date: str) -> None:
+    """在得知会议 start_date 后，为所有仅含 Mon~Fri 的条目补全准确 YYYY-MM-DD（同一周锚定）"""
+    if not re.match(r"^20\d{2}-\d{2}-\d{2}$", meeting_start_date or ""):
+        return
+    for it in items:
+        if re.match(r"^20\d{2}-\d{2}-\d{2}$", str(it.get("schedule_date") or "")):
+            continue
+        wd = detect_weekday(it.get("day_label") or it.get("day_display") or "")
+        if wd is not None:
+            ymd = _weekday_date_in_meeting_week(wd, meeting_start_date)
+            if ymd:
+                day_lbl = WEEKDAY_CANON[wd]
+                it["day_label"] = day_lbl
+                it["schedule_date"] = ymd
+                it["day_display"] = f"{ymd} {day_lbl}"
 
 
 def parse_schedule_file(filename: str, raw_bytes: bytes, start_date: str, bucket: str) -> List[Dict[str, Any]]:
@@ -942,13 +1186,17 @@ def parse_schedule_file(filename: str, raw_bytes: bytes, start_date: str, bucket
 
 
 # ==============================================================================
-# 稳定指纹 + 智能增量 Diff
+# 稳定指纹 + 两阶段多重集智能增量 Diff（杜绝同名多时段假 Updated 误报）
 # ==============================================================================
 def item_fingerprint(it: Dict[str, Any]) -> str:
     ag = str(it.get("agenda_item") or "").strip().lower()
     head = str(it.get("topic") or "").splitlines()[0].strip().lower()[:64] if it.get("topic") else ""
     st = str(it.get("session_type") or "Online").lower()
     return f"{st}|{ag}|{head}"
+
+
+def _slot_key(it: Dict[str, Any]) -> str:
+    return f"{it.get('day_display', '')} {it.get('time_slot', '')} · {it.get('room', '')}".strip()
 
 
 def dedupe_items(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -967,49 +1215,70 @@ def compute_diff_merge(
     old_items: List[Dict[str, Any]],
     new_items: List[Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
-    if not old_items:
+    # 过滤旧数据中的已取消项、非日程杂项（No Meeting / Coffee Break / Registration 列 / 无日期无时段项）
+    valid_old: List[Dict[str, Any]] = []
+    for oi in old_items or []:
+        if oi.get("status") == "Cancelled":
+            continue
+        if is_non_session_cell(oi.get("topic", "")):
+            continue
+        if str(oi.get("room") or "").strip().lower() in NON_ROOM_HEADERS:
+            continue
+        if not (str(oi.get("day_display") or "").strip() or str(oi.get("schedule_date") or "").strip()) and not str(oi.get("time_slot") or "").strip():
+            continue
+        valid_old.append(oi)
+
+    if not valid_old:
         for it in new_items:
             it["change_flag"] = ""
             it["prev_schedule_info"] = ""
         return new_items, {"new": len(new_items), "updated": 0, "cancelled": 0}
 
-    old_by_fp: Dict[str, Dict[str, Any]] = {}
-    for oi in old_items:
-        if oi.get("status") == "Cancelled":
-            continue
-        old_by_fp[item_fingerprint(oi)] = oi
+    # 第一轮：按 (指纹, 精确槽位) 精准消元，彻底避免同名议程在不同时段互相误报 UPDATED
+    old_exact: Dict[Tuple[str, str], deque] = defaultdict(deque)
+    for idx, oi in enumerate(valid_old):
+        old_exact[(item_fingerprint(oi), _slot_key(oi))].append(idx)
 
-    new_types = {str(it.get("session_type") or "Online") for it in new_items}
-    matched_fps = set()
-    merged: List[Dict[str, Any]] = []
+    matched_old_indices = set()
+    unmatched_new_indices: List[int] = []
+    for ni_idx, ni in enumerate(new_items):
+        ek = (item_fingerprint(ni), _slot_key(ni))
+        if old_exact.get(ek):
+            oi_idx = old_exact[ek].popleft()
+            matched_old_indices.add(oi_idx)
+            ni["change_flag"] = ""
+            ni["prev_schedule_info"] = ""
+        else:
+            unmatched_new_indices.append(ni_idx)
+
+    # 第二轮：对剩余未精准匹配的条目，按相同指纹 1-to-1 配对识别真正的时间/会场变动
+    old_by_fp: Dict[str, deque] = defaultdict(deque)
+    for idx, oi in enumerate(valid_old):
+        if idx not in matched_old_indices:
+            old_by_fp[item_fingerprint(oi)].append(idx)
+
     stats = {"new": 0, "updated": 0, "cancelled": 0}
-
-    for ni in new_items:
+    for ni_idx in unmatched_new_indices:
+        ni = new_items[ni_idx]
         fp = item_fingerprint(ni)
-        prev = old_by_fp.get(fp)
-        if not prev:
+        if old_by_fp.get(fp):
+            oi_idx = old_by_fp[fp].popleft()
+            matched_old_indices.add(oi_idx)
+            prev = valid_old[oi_idx]
+            ni["change_flag"] = "UPDATED"
+            ni["status"] = "Changed"
+            ni["prev_schedule_info"] = f"Prev: {_slot_key(prev)}"
+            stats["updated"] += 1
+        else:
             ni["change_flag"] = "NEW"
             ni["prev_schedule_info"] = ""
             stats["new"] += 1
-        else:
-            matched_fps.add(fp)
-            old_slot = f"{prev.get('day_display', '')} {prev.get('time_slot', '')} · {prev.get('room', '')}".strip()
-            new_slot = f"{ni.get('day_display', '')} {ni.get('time_slot', '')} · {ni.get('room', '')}".strip()
-            if old_slot != new_slot:
-                ni["change_flag"] = "UPDATED"
-                ni["status"] = "Changed"
-                ni["prev_schedule_info"] = f"Prev: {old_slot}"
-                stats["updated"] += 1
-            else:
-                ni["change_flag"] = ""
-                ni["prev_schedule_info"] = ""
-        merged.append(ni)
 
-    for fp, oi in old_by_fp.items():
-        if fp in matched_fps:
-            continue
-        # 跳过旧版遗留的“无日期且无时间段”大纲/杂项条目，避免产生大量 Unscheduled 已取消噪音
-        if not (str(oi.get("day_display") or "").strip() or str(oi.get("schedule_date") or "").strip()) and not str(oi.get("time_slot") or "").strip():
+    merged: List[Dict[str, Any]] = list(new_items)
+    new_types = {str(it.get("session_type") or "Online") for it in new_items}
+
+    for idx, oi in enumerate(valid_old):
+        if idx in matched_old_indices:
             continue
         if str(oi.get("session_type") or "Online") not in new_types:
             merged.append(oi)
@@ -1017,8 +1286,7 @@ def compute_diff_merge(
         cancelled = dict(oi)
         cancelled["status"] = "Cancelled"
         cancelled["change_flag"] = "CANCELLED"
-        old_slot = f"{oi.get('day_display', '')} {oi.get('time_slot', '')} · {oi.get('room', '')}".strip()
-        cancelled["prev_schedule_info"] = f"Prev: {old_slot} (removed)"
+        cancelled["prev_schedule_info"] = f"Prev: {_slot_key(oi)} (removed)"
         merged.append(cancelled)
         stats["cancelled"] += 1
 
@@ -1062,6 +1330,13 @@ def sync_one_meeting(
             old_payload = json.loads(out_file.read_text(encoding="utf-8"))
         except Exception:
             old_payload = {}
+    old_mt = old_payload.get("meeting") if isinstance(old_payload.get("meeting"), dict) else {}
+
+    eff_start = str(mt_cfg.get("start_date") or old_mt.get("start_date") or "").strip()
+    eff_end = str(mt_cfg.get("end_date") or old_mt.get("end_date") or "").strip()
+    eff_loc = str(mt_cfg.get("location") or old_mt.get("location") or "").strip()
+    if eff_loc == "3GPP FTP Auto":
+        eff_loc = ""
 
     picked_files, detected_code = discover_candidate_files(sess, mt_cfg, default_keywords)
     if not picked_files:
@@ -1069,11 +1344,11 @@ def sync_one_meeting(
         if old_payload:
             return {
                 "id": mt_id,
-                "meeting_code": old_payload.get("meeting", {}).get("meeting_code") or mt_cfg.get("meeting_code") or mt_id,
-                "wg_name": old_payload.get("meeting", {}).get("wg_name") or mt_cfg.get("wg_name", ""),
-                "start_date": old_payload.get("meeting", {}).get("start_date") or mt_cfg.get("start_date", ""),
-                "end_date": old_payload.get("meeting", {}).get("end_date") or mt_cfg.get("end_date", ""),
-                "location": old_payload.get("meeting", {}).get("location") or mt_cfg.get("location", ""),
+                "meeting_code": old_mt.get("meeting_code") or mt_cfg.get("meeting_code") or mt_id,
+                "wg_name": old_mt.get("wg_name") or mt_cfg.get("wg_name", ""),
+                "start_date": eff_start,
+                "end_date": eff_end,
+                "location": eff_loc,
                 "file": f"data/{mt_id}.json",
                 "source_files": old_payload.get("source_files", []),
                 "item_count": len(old_payload.get("items", [])),
@@ -1087,7 +1362,7 @@ def sync_one_meeting(
         print(f"  [UNCHANGED] {mt_id}: 源文件未变 ({source_sig})，跳过下载解析")
         return {
             "id": mt_id,
-            "meeting_code": old_payload.get("meeting", {}).get("meeting_code") or detected_code or mt_id,
+            "meeting_code": old_mt.get("meeting_code") or detected_code or mt_id,
             "wg_name": mt_cfg.get("wg_name", ""),
             "start_date": eff_start,
             "end_date": eff_end,
@@ -1099,19 +1374,23 @@ def sync_one_meeting(
             "managed_by": "github_actions",
         }
 
-    parsed_all: List[Dict[str, Any]] = []
-    source_names: List[str] = []
-    source_urls: List[str] = []
+    # 重新抓取时以配置 + 文档抬头元数据优先（避免继承旧错误日期）
     eff_start = str(mt_cfg.get("start_date") or "").strip()
     eff_end = str(mt_cfg.get("end_date") or "").strip()
     eff_loc = str(mt_cfg.get("location") or "").strip()
     if eff_loc == "3GPP FTP Auto":
         eff_loc = ""
 
+    parsed_all: List[Dict[str, Any]] = []
+    source_names: List[str] = []
+    source_urls: List[str] = []
+    fetched_blobs: List[Tuple[Dict[str, str], bytes]] = []
+
     for f in picked_files:
         print(f"  [FETCH] {mt_id} <- {f['name']} ({f['url']})")
         resp = sess.get(f["url"], timeout=35)
         resp.raise_for_status()
+        fetched_blobs.append((f, resp.content))
         if not eff_start or not eff_loc:
             fmeta = extract_file_meeting_meta(f["name"], resp.content)
             if not eff_start and fmeta["start_date"]:
@@ -1120,13 +1399,15 @@ def sync_one_meeting(
                 eff_end = fmeta["end_date"]
             if not eff_loc and fmeta["location"]:
                 eff_loc = fmeta["location"]
-        items = parse_schedule_file(f["name"], resp.content, eff_start, f.get("bucket", "online"))
+
+    for f, content in fetched_blobs:
+        items = parse_schedule_file(f["name"], content, eff_start, f.get("bucket", "online"))
         print(f"          解析出 {len(items)} 条日程")
         parsed_all.extend(items)
         source_names.append(f["name"])
         source_urls.append(f["url"])
 
-    # 若日程条目中提取到了具体 YYYY-MM-DD 日期，自动反推并补全整场会议的 start_date / end_date
+    # 若日程条目中提取到了具体 YYYY-MM-DD 日期，反推整场会议的 start_date / end_date，并回填无日期的 Mon~Fri 条目
     item_dates = sorted({it["schedule_date"] for it in parsed_all if re.match(r"^20\d{2}-\d{2}-\d{2}$", str(it.get("schedule_date") or ""))})
     if item_dates:
         if not eff_start:
@@ -1138,6 +1419,9 @@ def sync_one_meeting(
             eff_end = (datetime.strptime(eff_start, "%Y-%m-%d") + timedelta(days=4)).strftime("%Y-%m-%d")
         except ValueError:
             pass
+
+    if eff_start:
+        backfill_item_dates(parsed_all, eff_start)
 
     parsed_all = dedupe_items(parsed_all)
     if not parsed_all:
@@ -1260,7 +1544,7 @@ def main() -> int:
     args = parser.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    default_kws = cfg.get("default_keywords") or ["schedule", "offline", "timeplan"]
+    default_kws = cfg.get("default_keywords") or ["schedule", "offline", "timeplan", "timetable", "allocation"]
     meetings_list = [m for m in (cfg.get("meetings") or []) if m.get("enabled", True)]
     if args.wg_filter.strip():
         wanted_wgs = {w.strip().upper() for w in args.wg_filter.split(",") if w.strip()}
