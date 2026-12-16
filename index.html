@@ -34,6 +34,15 @@
     .sh-pill.exp {
       background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: rgba(251, 191, 36, 0.55);
     }
+    .sh-pill.live {
+      background: rgba(34, 197, 94, 0.22); color: #86efac; border-color: rgba(74, 222, 128, 0.55);
+    }
+    .sh-pill.upcoming {
+      background: rgba(59, 130, 246, 0.24); color: #bfdbfe; border-color: rgba(96, 165, 250, 0.55);
+    }
+    .sh-pill.ended {
+      background: rgba(148, 163, 184, 0.22); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.45);
+    }
     .sh-meta { font-size: 12px; color: #cbd5e1; display: flex; gap: 8px 14px; flex-wrap: wrap; }
     .sh-meta a { color: #7dd3fc; text-decoration: none; }
     .sh-meta a:hover { text-decoration: underline; }
@@ -194,6 +203,7 @@
         </select>
         <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
         <span class="sh-pill" id="hdrModePill">☁️ Auto-Synced</span>
+        <span class="sh-pill" id="hdrStatusPill" style="display:none;"></span>
         <span class="sh-pill exp" id="hdrExpPill" style="display:none;">🧪 Experimental</span>
       </div>
       <div class="sh-meta" id="hdrMeta">Loading meeting schedule manifest...</div>
@@ -530,6 +540,34 @@
       return m ? parseInt(m[1], 10) : null;
     }
 
+    function getMeetingPhaseStatus(mObj, entryObj, itemsArr = null) {
+      const now = new Date();
+      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      let startStr = String((mObj && mObj.start_date) || (entryObj && entryObj.start_date) || "").trim();
+      let endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
+      if (!startStr && Array.isArray(itemsArr) && itemsArr.length) {
+        const itemDates = itemsArr.map(x => String(x.schedule_date || "").trim()).filter(s => /^20\d{2}-\d{2}-\d{2}$/.test(s)).sort();
+        if (itemDates.length) {
+          startStr = itemDates[0];
+          if (!endStr) endStr = itemDates[itemDates.length - 1];
+        }
+      }
+      if (startStr && !endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) {
+        const dt = new Date(startStr + "T00:00:00Z");
+        dt.setUTCDate(dt.getUTCDate() + 4);
+        endStr = dt.toISOString().slice(0, 10);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(startStr) && /^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
+        if (todayYmd >= startStr && todayYmd <= endStr) return { key: "live", label: "🟢 Live", tag: " [Live]" };
+        if (todayYmd < startStr) return { key: "upcoming", label: "🔵 Upcoming", tag: " [Upcoming]" };
+        return { key: "ended", label: "⚪ Ended", tag: " [Ended]" };
+      }
+      if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental))) {
+        return { key: "ended", label: "⚪ Ended", tag: " [Ended]" };
+      }
+      return { key: "", label: "", tag: "" };
+    }
+
     function isMeetingExperimental(mObj, entryObj, itemsArr = null) {
       if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental))) return true;
       const now = new Date();
@@ -586,8 +624,19 @@
       document.title = `${isExp ? "[Experimental] " : ""}${code} — 3GPP Meeting Schedule`;
       document.getElementById("hdrTitle").textContent = "📅 3GPP Meeting Schedule";
 
+      const stInfo = getMeetingPhaseStatus(m, m, STATE.items);
+      const stPill = document.getElementById("hdrStatusPill");
+      if (stPill) {
+        if (stInfo.key) {
+          stPill.className = "sh-pill " + stInfo.key;
+          stPill.textContent = stInfo.label;
+          stPill.style.display = "inline-flex";
+        } else {
+          stPill.style.display = "none";
+        }
+      }
       const expPill = document.getElementById("hdrExpPill");
-      if (expPill) expPill.style.display = isExp ? "inline-flex" : "none";
+      if (expPill) expPill.style.display = (isExp && stInfo.key !== "ended") ? "inline-flex" : "none";
 
       const bits = [];
       if (m.wg_name) bits.push(`WG: <b>${esc(m.wg_name)}</b>`);
@@ -1000,7 +1049,9 @@
         if (selEl && selEl.selectedOptions && selEl.selectedOptions[0]) {
           const baseCode = STATE.meeting.meeting_code || entry.meeting_code || entry.id;
           const dStr = (STATE.meeting.start_date || entry.start_date || "").slice(0, 7);
-          selEl.selectedOptions[0].textContent = `${baseCode}${dStr ? " (" + dStr + ")" : ""}${STATE.experimental ? " [Experimental]" : ""}`;
+          const stNow = getMeetingPhaseStatus(STATE.meeting, entry, d.items || []);
+          const stTag = stNow.tag || (STATE.experimental ? " [Ended]" : "");
+          selEl.selectedOptions[0].textContent = `${baseCode}${dStr ? " (" + dStr + ")" : ""}${stTag}`;
         }
         STATE.sourceFiles = d.source_files || entry.source_files || [];
         STATE.sourceUrls = d.source_urls || [];
@@ -1106,9 +1157,10 @@
       if (sel) {
         sel.innerHTML = filtered.length
           ? filtered.map(m => {
-              const expTag = isMeetingExperimental(m, m) ? " [Experimental]" : "";
+              const st = getMeetingPhaseStatus(m, m);
+              const statusTag = st.tag || (isMeetingExperimental(m, m) ? " [Ended]" : "");
               const dateTag = m.start_date ? ` (${m.start_date.slice(0, 7)})` : "";
-              return `<option value="${esc(m.id)}">${esc(m.meeting_code + dateTag + expTag)}</option>`;
+              return `<option value="${esc(m.id)}">${esc(m.meeting_code + dateTag + statusTag)}</option>`;
             }).join("")
           : `<option value="">No synced schedule for this WG</option>`;
       }

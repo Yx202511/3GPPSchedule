@@ -58,6 +58,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT_DIR / "config" / "meetings.json"
 DATA_DIR = ROOT_DIR / "data"
 MANIFEST_PATH = DATA_DIR / "manifest.json"
+CALENDAR_CACHE_PATH = ROOT_DIR / "config" / "calendar_cache.json"
 
 ALLOWED_EXTS = (".docx", ".doc", ".xlsx", ".xlsm", ".csv", ".pptx", ".zip")
 WEEKDAY_MAP = {
@@ -228,6 +229,175 @@ def list_ftp_links(sess: requests.Session, url: str, timeout: int = 20) -> List[
     if resp.status_code != 200:
         return []
     return parse_ftp_directory_html(u, resp.text)
+
+
+
+# ==============================================================================
+# 3GPP 官方会议日历自动拉取、解析与本地缓存 (补全 start_date / end_date / location)
+# ==============================================================================
+OFFICIAL_CALENDAR_URLS = [
+    "https://portal.3gpp.org/webapp/meetingCalendar/export.ics",
+    "https://www.3gpp.org/ftp/Information/Meetings/3GPP_Meetings.ics",
+]
+
+
+def _normalize_meeting_code_key(code: str) -> str:
+    """将 'RAN2#136', 'TSGR2_136', 'R2-136', 'CT6-127', 'SA#114 (RF)' 归一为标准键如 'RAN2#136'"""
+    s = re.sub(r"\s*\((?:RF|SIG|Plenary|Latest)\)\s*", "", str(code or ""), flags=re.IGNORECASE).strip()
+    m = re.match(r"^(?:TSG)?(RAN[1-6]?|SA[1-6]?|CT[1-6]?|R[1-6]?|S[1-6]?|C[1-6]?)[#_\-\s]*0*(\d+[a-z]*)\b", s, re.IGNORECASE)
+    if not m:
+        return s.upper()
+    wg_raw = m.group(1).upper()
+    num = m.group(2).lower()
+    if re.match(r"^R[1-6]$", wg_raw):
+        wg_raw = "RAN" + wg_raw[1:]
+    elif wg_raw == "R":
+        wg_raw = "RAN"
+    elif re.match(r"^S[1-6]$", wg_raw):
+        wg_raw = "SA" + wg_raw[1:]
+    elif wg_raw == "S":
+        wg_raw = "SA"
+    elif re.match(r"^C[1-6]$", wg_raw):
+        wg_raw = "CT" + wg_raw[1:]
+    elif wg_raw == "C":
+        wg_raw = "CT"
+    return f"{wg_raw}#{num}"
+
+
+def _parse_ics_calendar(ics_text: str) -> Dict[str, Dict[str, str]]:
+    """解析标准 iCalendar (.ics) 中的 3GPP 会议 VEVENT -> {meeting_code_key: {start_date, end_date, location}}"""
+    # 展开 RFC5545 折行
+    unfolded = re.sub(r"\r?\n[ \t]", "", ics_text or "")
+    out: Dict[str, Dict[str, str]] = {}
+    for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", unfolded, flags=re.DOTALL | re.IGNORECASE):
+        summary = ""
+        dtstart = ""
+        dtend = ""
+        location = ""
+        for line in block.splitlines():
+            if ":" not in line:
+                continue
+            k_part, v_part = line.split(":", 1)
+            k = k_part.split(";", 1)[0].strip().upper()
+            v = v_part.strip()
+            if k == "SUMMARY":
+                summary = v.replace("\\,", ",").replace("\\;", ";")
+            elif k == "LOCATION":
+                location = v.replace("\\,", ",").replace("\\;", ";").strip()
+            elif k == "DTSTART":
+                m_d = re.match(r"^(\d{4})(\d{2})(\d{2})", v)
+                if m_d:
+                    dtstart = f"{m_d.group(1)}-{m_d.group(2)}-{m_d.group(3)}"
+            elif k == "DTEND":
+                m_d = re.match(r"^(\d{4})(\d{2})(\d{2})", v)
+                if m_d:
+                    # iCalendar 全天事件的 DTEND 为独占次日，减 1 天得到真实结束日
+                    try:
+                        d_end = datetime(int(m_d.group(1)), int(m_d.group(2)), int(m_d.group(3)))
+                        if "T" not in v:
+                            d_end -= timedelta(days=1)
+                        dtend = d_end.strftime("%Y-%m-%d")
+                    except ValueError:
+                        pass
+        if not summary or not dtstart:
+            continue
+        # 从 SUMMARY 中匹配如 "3GPP TSG RAN WG2 #136" / "RAN2#136" / "SA2#178" / "CT1#164" / "TSG SA #114"
+        m_sum = re.search(
+            r"\b(?:TSG[\s\-]*)?(RAN|SA|CT)(?:\s*WG)?([1-6])?\s*(?:Meeting\s*)?#\s*0*(\d+[a-z]*)\b",
+            summary,
+            re.IGNORECASE,
+        )
+        if not m_sum:
+            continue
+        wg_code = m_sum.group(1).upper() + (m_sum.group(2) or "")
+        mt_key = f"{wg_code}#{m_sum.group(3).lower()}"
+        if dtend and dtend < dtstart:
+            dtend = dtstart
+        out[mt_key] = {
+            "start_date": dtstart,
+            "end_date": dtend or dtstart,
+            "location": location,
+        }
+    return out
+
+
+def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, str]]:
+    """加载本地日历缓存并尝试联网拉取 3GPP 官方最新日历，合并后回写 config/calendar_cache.json"""
+    cal_map: Dict[str, Dict[str, str]] = {}
+    if CALENDAR_CACHE_PATH.is_file():
+        try:
+            raw_c = json.loads(CALENDAR_CACHE_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw_c, dict):
+                for k, v in raw_c.items():
+                    if isinstance(v, dict) and v.get("start_date"):
+                        cal_map[_normalize_meeting_code_key(k)] = {
+                            "start_date": str(v.get("start_date") or ""),
+                            "end_date": str(v.get("end_date") or ""),
+                            "location": str(v.get("location") or ""),
+                        }
+        except Exception:
+            pass
+
+    fetched_cnt = 0
+    for url in OFFICIAL_CALENDAR_URLS:
+        try:
+            resp = sess.get(url, timeout=15)
+            if resp.status_code == 200 and "BEGIN:VEVENT" in resp.text:
+                parsed = _parse_ics_calendar(resp.text)
+                if parsed:
+                    cal_map.update(parsed)
+                    fetched_cnt = len(parsed)
+                    print(f"[CALENDAR] 从 3GPP 官方日历拉取 {fetched_cnt} 场会议会期 ({url})")
+                    break
+        except Exception:
+            continue
+
+    if fetched_cnt > 0:
+        try:
+            CALENDAR_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            CALENDAR_CACHE_PATH.write_text(json.dumps(cal_map, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+        except Exception:
+            pass
+    elif cal_map:
+        print(f"[CALENDAR] 使用本地缓存日历 ({len(cal_map)} 场会议)")
+    return cal_map
+
+
+def lookup_calendar_meta(cal_map: Dict[str, Dict[str, str]], wg_name: str, meeting_code: str) -> Dict[str, str]:
+    if not cal_map or not meeting_code:
+        return {"start_date": "", "end_date": "", "location": ""}
+    key = _normalize_meeting_code_key(meeting_code)
+    hit = cal_map.get(key)
+    if hit:
+        return dict(hit)
+    # 兼容 wg_name + 纯数字届次
+    m_num = re.search(r"#0*(\d+[a-z]*)", meeting_code, re.IGNORECASE)
+    if wg_name and m_num:
+        alt_key = f"{wg_name.strip().upper()}#{m_num.group(1).lower()}"
+        hit = cal_map.get(alt_key)
+        if hit:
+            return dict(hit)
+    return {"start_date": "", "end_date": "", "location": ""}
+
+
+def _meeting_code_seq_key(code: str) -> Tuple[int, int, str]:
+    """将 'RAN2#136' / 'RAN2#135bis' 转为可比较的届次元组 (136, 0, '') / (135, 1, 'bis')"""
+    m = re.search(r"#0*(\d+)([a-z]*)", str(code or ""), re.IGNORECASE)
+    if not m:
+        return (-1, 0, "")
+    num = int(m.group(1))
+    sfx = (m.group(2) or "").lower()
+    return (num, 1 if sfx else 0, sfx)
+
+
+def _extract_location_from_dirname(dirname: str) -> str:
+    """从归档目录名提取城市提示（如 TSGS_114_Boston_2026-12 -> Boston，TSGS6_076_Calgary -> Calgary）"""
+    m = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]\d+[a-z]*[-_]([A-Za-z][A-Za-z\s\-]{2,24})(?:[-_]20\d{2}|$)", str(dirname or ""), re.IGNORECASE)
+    if m:
+        city = m.group(1).strip("_- ")
+        if city.lower() not in ("online", "electronic", "e-meeting", "adhoc"):
+            return city
+    return ""
 
 
 def _normalize_date_for_sort(date_str: str) -> str:
@@ -638,16 +808,17 @@ def discover_candidate_files(
     excludes = [k.lower() for k in (mt_cfg.get("exclude_keywords") or ["agenda.csv"])]
     tdoc_regexes = [re.compile(p, re.IGNORECASE) for p in (mt_cfg.get("tdoc_regex_patterns") or [])]
 
-    urls_to_scan: List[str] = []
-    detected_code = mt_cfg.get("meeting_code") or ""
     wg_name = str(mt_cfg.get("wg_name") or "").strip().upper()
+    detected_code = mt_cfg.get("meeting_code") or ""
     guide_meta: Dict[str, str] = {"start_date": "", "end_date": "", "location": ""}
 
     live_sub_dirs = mt_cfg.get("live_sub_dirs") or mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
     archive_sub_dirs = mt_cfg.get("archive_sub_dirs") or mt_cfg.get("sub_dirs") or ["Agenda/", "Inbox/", ""]
 
-    # 0. 若开启指引 PPT/PPTX 自动寻址（CT 全会 / CT1 / CT3 / CT4 / CT6），先读 Readme/Welcome PPT 定位 Schedule 路径
+    live_urls: List[str] = []
     extra_tdoc_kws: List[str] = []
+
+    # 0. 指引 PPT/PPTX 自动寻址（CT 全会 / CT1 / CT3 / CT4 / CT6）
     if mt_cfg.get("guide_discovery"):
         guide_kws = [k.lower() for k in (mt_cfg.get("guide_keywords") or ["readme", "welcome"])]
         for live_base in (mt_cfg.get("live_sync_urls") or []):
@@ -674,8 +845,8 @@ def discover_candidate_files(
                     if gr.status_code == 200:
                         gh = parse_guide_hints(gf["name"], gr.content, wg_name)
                         for du in gh.get("discovered_urls") or []:
-                            if du not in urls_to_scan:
-                                urls_to_scan.append(du)
+                            if du not in live_urls:
+                                live_urls.append(du)
                         for td in gh.get("discovered_tdocs") or []:
                             if td.lower() not in extra_tdoc_kws:
                                 extra_tdoc_kws.append(td.lower())
@@ -687,12 +858,10 @@ def discover_candidate_files(
                         for mk in ("start_date", "end_date", "location"):
                             if gm.get(mk) and not guide_meta[mk]:
                                 guide_meta[mk] = gm[mk]
-                        if gh.get("discovered_urls") or gh.get("discovered_tdocs"):
-                            print(f"          指引解析 -> 目录 {gh.get('discovered_urls')[:3]} | 初始TDoc {gh.get('discovered_tdocs')[:5]} | 元数据 {guide_meta}")
                 except Exception as ex:
                     print(f"  [WARN] 读取指引幻灯片失败 {gf['name']}: {ex}")
 
-    # 1. 加入会中实时临时目录（Meetings_3GPP_SYNC/<WG>/ + live_sub_dirs）
+    # 1. 收集会中实时临时目录（Meetings_3GPP_SYNC/<WG>/ + live_sub_dirs）
     live_roots: List[str] = []
     for live_base in (mt_cfg.get("live_sync_urls") or []):
         lb = live_base.strip()
@@ -703,40 +872,19 @@ def discover_candidate_files(
         live_roots.append(lb)
         for sd in live_sub_dirs:
             full_sd = urllib.parse.urljoin(lb, sd)
-            if full_sd not in urls_to_scan:
-                urls_to_scan.append(full_sd)
-
-    # 2. 加入正式归档目录（按届次号降序取最新会议目录 + archive_sub_dirs）
-    archive_roots: List[str] = []
-    if mt_cfg.get("auto_latest"):
-        pat = re.compile(mt_cfg.get("folder_pattern") or r"^(?:TSG)?[A-Z0-9]+[-_]\d+", re.IGNORECASE)
-        for parent_u in (mt_cfg.get("ftp_parent_urls") or []):
-            eff_parent = resolve_wg_parent_url(sess, parent_u, wg_name)
-            try:
-                dirs = [e for e in list_ftp_links(sess, eff_parent) if e["is_dir"] and pat.match(e["name"])]
-                if not dirs:
-                    continue
-                dirs.sort(key=lambda e: meeting_dir_sort_key(e["name"]), reverse=True)
-                latest_dir = dirs[0]
-                archive_roots.append(latest_dir["url"])
-                m_num = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]0*(\d+[a-z]*)(?:[-_]|$)", latest_dir["name"], re.IGNORECASE)
-                if m_num and wg_name and not re.search(r"#\d+", detected_code):
-                    detected_code = f"{wg_name}#{m_num.group(1)}"
-                for sd in archive_sub_dirs:
-                    full_sd = urllib.parse.urljoin(latest_dir["url"], sd)
-                    if full_sd not in urls_to_scan:
-                        urls_to_scan.append(full_sd)
-            except Exception as ex:
-                print(f"  [WARN] 探测父目录失败 {eff_parent}: {ex}")
-    else:
-        for u in (mt_cfg.get("remote_urls") or []):
-            u_rw = rewrite_10_10_url(u, wg_name)
-            if u_rw not in urls_to_scan:
-                urls_to_scan.append(u_rw)
+            if full_sd not in live_urls:
+                live_urls.append(full_sd)
 
     all_keywords = keywords + extra_tdoc_kws
 
-    def _scan_url_list(target_urls: List[str], acc: List[Dict[str, str]], seen_set: set) -> None:
+    def _scan_url_list(
+        target_urls: List[str],
+        acc: List[Dict[str, str]],
+        seen_set: set,
+        dir_meeting_code: str = "",
+        dir_city: str = "",
+    ) -> int:
+        added = 0
         for u in target_urls:
             u_clean = u.strip()
             if not u_clean:
@@ -745,11 +893,16 @@ def discover_candidate_files(
             if any(low_u.endswith(ext) for ext in ALLOWED_EXTS):
                 if u_clean not in seen_set:
                     seen_set.add(u_clean)
+                    fn = urllib.parse.unquote(u_clean.split("/")[-1])
+                    mc = _infer_meeting_code_from_filename(fn, wg_name, dir_meeting_code)
                     acc.append({
-                        "name": urllib.parse.unquote(u_clean.split("/")[-1]),
+                        "name": fn,
                         "url": u_clean,
                         "date_str": "",
+                        "meeting_code": mc,
+                        "dir_city": dir_city,
                     })
+                    added += 1
                 continue
             try:
                 entries = list_ftp_links(sess, u_clean)
@@ -770,27 +923,81 @@ def discover_candidate_files(
                 if hit_kw or hit_rx:
                     if e["url"] not in seen_set:
                         seen_set.add(e["url"])
-                        acc.append(e)
+                        item_e = dict(e)
+                        item_e["meeting_code"] = _infer_meeting_code_from_filename(e["name"], wg_name, dir_meeting_code)
+                        item_e["dir_city"] = dir_city
+                        acc.append(item_e)
+                        added += 1
+        return added
 
     candidates: List[Dict[str, str]] = []
     seen_urls: set = set()
-    _scan_url_list(urls_to_scan, candidates, seen_urls)
+    scanned_dir_count = len(live_urls)
 
-    # 3. 若主预设目录全部未命中，且启用了 adaptive_probe，自动自适应探测子目录（应对未来目录改名/换层）
-    if not candidates and mt_cfg.get("adaptive_probe", True):
-        probed_urls: List[str] = []
-        for rt in (live_roots + archive_roots):
-            probed_urls.extend(adaptive_probe_subdirs(sess, rt, urls_to_scan + probed_urls))
-        if probed_urls:
-            print(f"  [PROBE] {mt_cfg.get('id')}: 预设路径未命中，自适应探测 {len(probed_urls)} 个候选子目录: {probed_urls[:4]}")
-            _scan_url_list(probed_urls, candidates, seen_urls)
-            urls_to_scan.extend(probed_urls)
+    # 先扫描实时目录
+    live_hit = _scan_url_list(live_urls, candidates, seen_urls, dir_meeting_code=detected_code)
+    if live_hit == 0 and mt_cfg.get("adaptive_probe", True):
+        probed_live: List[str] = []
+        for rt in live_roots:
+            probed_live.extend(adaptive_probe_subdirs(sess, rt, live_urls + probed_live))
+        if probed_live:
+            scanned_dir_count += len(probed_live)
+            _scan_url_list(probed_live, candidates, seen_urls, dir_meeting_code=detected_code)
+
+    # 2. 扫描正式归档目录：按届次号降序回溯前 6 个目录，自动跳过未来预填空目录！
+    if mt_cfg.get("auto_latest"):
+        pat = re.compile(mt_cfg.get("folder_pattern") or r"^(?:TSG)?[A-Z0-9]+[-_]\d+", re.IGNORECASE)
+        for parent_u in (mt_cfg.get("ftp_parent_urls") or []):
+            eff_parent = resolve_wg_parent_url(sess, parent_u, wg_name)
+            try:
+                dirs = [e for e in list_ftp_links(sess, eff_parent) if e["is_dir"] and pat.match(e["name"])]
+                if not dirs:
+                    continue
+                dirs.sort(key=lambda e: meeting_dir_sort_key(e["name"]), reverse=True)
+                skipped_empty: List[str] = []
+                for cand_dir in dirs[:6]:
+                    m_num = re.match(r"^(?:TSG)?(?:RAN|SA|CT|R|S|C)[0-6]?[-_]0*(\d+[a-z]*)(?:[-_]|$)", cand_dir["name"], re.IGNORECASE)
+                    dir_code = f"{wg_name}#{m_num.group(1)}" if (m_num and wg_name) else detected_code
+                    dir_city = _extract_location_from_dirname(cand_dir["name"])
+                    dir_urls = [urllib.parse.urljoin(cand_dir["url"], sd) for sd in archive_sub_dirs]
+                    scanned_dir_count += len(dir_urls)
+                    got = _scan_url_list(dir_urls, candidates, seen_urls, dir_meeting_code=dir_code, dir_city=dir_city)
+                    if got == 0 and mt_cfg.get("adaptive_probe", True):
+                        p_arch = adaptive_probe_subdirs(sess, cand_dir["url"], dir_urls)
+                        if p_arch:
+                            scanned_dir_count += len(p_arch)
+                            got = _scan_url_list(p_arch, candidates, seen_urls, dir_meeting_code=dir_code, dir_city=dir_city)
+                    if got > 0:
+                        if skipped_empty:
+                            print(f"  [SKIP-EMPTY] {mt_cfg.get('id')}: 自动跳过 {len(skipped_empty)} 个未来预填空目录 {skipped_empty} -> 命中 {cand_dir['name']}")
+                        break
+                    else:
+                        skipped_empty.append(cand_dir["name"])
+            except Exception as ex:
+                print(f"  [WARN] 探测父目录失败 {eff_parent}: {ex}")
+    else:
+        manual_urls = [rewrite_10_10_url(u, wg_name) for u in (mt_cfg.get("remote_urls") or []) if u]
+        scanned_dir_count += len(manual_urls)
+        _scan_url_list(manual_urls, candidates, seen_urls, dir_meeting_code=detected_code)
 
     if not candidates:
         return [], detected_code, guide_meta
 
-    buckets: Dict[str, List[Dict[str, str]]] = {}
+    # 3. 按届次号严格隔离：取包含有效 Schedule 文件的最高届次，杜绝旧届次 v12 覆盖新届次 v01
+    by_seq: Dict[Tuple[int, int, str], List[Dict[str, str]]] = defaultdict(list)
     for c in candidates:
+        sk = _meeting_code_seq_key(c.get("meeting_code") or "")
+        by_seq[sk].append(c)
+
+    best_seq = max(by_seq.keys())
+    seq_candidates = by_seq[best_seq]
+    if len(by_seq) > 1:
+        other_seqs = [f"#{k[0]}{k[2]}" for k in sorted(by_seq.keys(), reverse=True) if k != best_seq and k[0] > 0]
+        if other_seqs and best_seq[0] > 0:
+            print(f"  [ISOLATE] {mt_cfg.get('id')}: 选中最新有效届次 #{best_seq[0]}{best_seq[2]}（已隔离旧届次 {other_seqs}）")
+
+    buckets: Dict[str, List[Dict[str, str]]] = {}
+    for c in seq_candidates:
         b = classify_schedule_bucket(c["name"])
         buckets.setdefault(b, []).append(c)
 
@@ -804,13 +1011,19 @@ def discover_candidate_files(
         top["bucket"] = b_name
         picked.append(top)
 
-    if picked and wg_name:
-        detected_code = _infer_meeting_code_from_filename(picked[0]["name"], wg_name, detected_code)
+    if picked:
+        if picked[0].get("meeting_code"):
+            detected_code = picked[0]["meeting_code"]
+        elif wg_name:
+            detected_code = _infer_meeting_code_from_filename(picked[0]["name"], wg_name, detected_code)
+        if not guide_meta.get("location") and picked[0].get("dir_city"):
+            guide_meta["location"] = picked[0]["dir_city"]
+
     suffix = str(mt_cfg.get("meeting_code_suffix") or "")
     if suffix and detected_code and not detected_code.endswith(suffix):
         detected_code = f"{detected_code}{suffix}"
 
-    print(f"  [PICK] {mt_cfg.get('id')}: 扫描 {len(urls_to_scan)} 个目录，命中 {len(candidates)} 个候选，选中 {[p['name'] for p in picked]}")
+    print(f"  [PICK] {mt_cfg.get('id')}: 扫描 {scanned_dir_count} 个目录，命中 {len(candidates)} 个候选，选中 {[p['name'] for p in picked]}")
     return picked, detected_code, guide_meta
 
 
@@ -1809,6 +2022,7 @@ def sync_one_meeting(
     mt_cfg: Dict[str, Any],
     default_keywords: List[str],
     force: bool = False,
+    cal_map: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> Optional[Dict[str, Any]]:
     mt_id = re.sub(r"[^\w\-]+", "_", str(mt_cfg.get("id") or mt_cfg.get("meeting_code") or "MEETING"))
     out_file = DATA_DIR / f"{mt_id}.json"
@@ -1863,10 +2077,11 @@ def sync_one_meeting(
             "managed_by": "github_actions",
         }
 
-    # 重新抓取时以配置 + 指引幻灯片 + 文档抬头元数据优先（避免继承旧错误日期）
-    eff_start = str(mt_cfg.get("start_date") or guide_meta.get("start_date") or "").strip()
-    eff_end = str(mt_cfg.get("end_date") or guide_meta.get("end_date") or "").strip()
-    eff_loc = str(mt_cfg.get("location") or guide_meta.get("location") or "").strip()
+    # 重新抓取时优先顺序：手动配置 > 3GPP 官方日历 > 指引幻灯片 > 文档抬头 > 日程条目反推
+    cal_meta = lookup_calendar_meta(cal_map or {}, mt_cfg.get("wg_name", ""), detected_code)
+    eff_start = str(mt_cfg.get("start_date") or cal_meta.get("start_date") or guide_meta.get("start_date") or "").strip()
+    eff_end = str(mt_cfg.get("end_date") or cal_meta.get("end_date") or guide_meta.get("end_date") or "").strip()
+    eff_loc = str(mt_cfg.get("location") or cal_meta.get("location") or guide_meta.get("location") or "").strip()
     if eff_loc == "3GPP FTP Auto":
         eff_loc = ""
 
@@ -2055,11 +2270,12 @@ def main() -> int:
         }]
 
     sess = make_session()
+    cal_map = load_3gpp_official_calendar(sess)
     synced: List[Dict[str, Any]] = []
     for mt in meetings_list:
         print(f"=== 处理会议: {mt.get('meeting_code') or mt.get('id')} ===")
         try:
-            entry = sync_one_meeting(sess, mt, default_kws, force=args.force)
+            entry = sync_one_meeting(sess, mt, default_kws, force=args.force, cal_map=cal_map)
             if entry:
                 synced.append(entry)
         except Exception as ex:
