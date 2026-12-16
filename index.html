@@ -729,6 +729,7 @@
         const dayMap = new Map();
         for (const entry of list) {
           const dk = normalizeDayLabel(entry.it);
+          if (dk === "Unscheduled" && entry.it.status === "Cancelled" && !entry.it.time_slot) continue;
           if (!dayMap.has(dk)) dayMap.set(dk, []);
           dayMap.get(dk).push(entry);
         }

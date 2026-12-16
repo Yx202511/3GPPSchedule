@@ -678,10 +678,11 @@ def parse_2d_table(
         else:
             col_time = 0
 
+    non_room_headers = {"", "no", "#", "registration", "deadline", "comments", "comment", "notes", "note", "status", "remark", "remarks", "1", "2", "3", "4", "5"}
     room_cols = [
         (i, normalize_room_label(headers[i] or f"Room {i}"))
         for i in range(len(headers))
-        if i not in skip_cols and headers[i].strip().lower() not in ("", "no", "#")
+        if i not in skip_cols and headers[i].strip().lower() not in non_room_headers
     ]
     cur_day_raw = forced_day_hint
     cur_time = ""
@@ -1006,6 +1007,9 @@ def compute_diff_merge(
 
     for fp, oi in old_by_fp.items():
         if fp in matched_fps:
+            continue
+        # 跳过旧版遗留的“无日期且无时间段”大纲/杂项条目，避免产生大量 Unscheduled 已取消噪音
+        if not (str(oi.get("day_display") or "").strip() or str(oi.get("schedule_date") or "").strip()) and not str(oi.get("time_slot") or "").strip():
             continue
         if str(oi.get("session_type") or "Online") not in new_types:
             merged.append(oi)
