@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15 16:40 (UTC+8)",
+  "updated_at": "2026-12-16 09:05 (UTC+8)",
   "meetings": [
     {
       "id": "SA_LATEST",
@@ -12,8 +12,8 @@
       "source_files": [
         "SP-261007_Agenda.zip"
       ],
-      "item_count": 171,
-      "last_synced_at": "2026-12-15 16:39 (UTC+8)",
+      "item_count": 31,
+      "last_synced_at": "2026-12-16 09:05 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
