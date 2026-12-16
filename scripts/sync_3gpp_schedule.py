@@ -237,6 +237,7 @@ def list_ftp_links(sess: requests.Session, url: str, timeout: int = 20) -> List[
 # ==============================================================================
 # 3GPP 官方会议日历自动拉取、解析与本地缓存 (补全 start_date / end_date / location)
 # ==============================================================================
+PORTAL_GET_MEETINGS_URL = "https://portal.3gpp.org/webservices/Rest/Meetings.svc/GetMeetings"
 OFFICIAL_CALENDAR_URLS = [
     "https://portal.3gpp.org/webapp/meetingCalendar/export.ics",
     "https://www.3gpp.org/ftp/Information/Meetings/3GPP_Meetings.ics",
@@ -366,32 +367,32 @@ def _parse_cal_date_str(val: str) -> str:
 
 
 def _extract_meeting_key_from_row(name_text: str, group_text: str = "") -> str:
-    """从 CSV 的 TITLE/Meeting 与 Group 列提取标准会议键（兼容 3GPPRAN1#128 / 3GPPSA2#178-AH-e / 3GPP TSG RAN WG2 #136）"""
+    """从 Portal JSON / CSV 的 Title 与 TB/Group 提取标准会议键（兼容 3GPPRAN1#128 / RAN1#128-bis / 3GPPSA2#178-AH-e）"""
     for cand in (name_text.strip(), f"{group_text} {name_text}".strip()):
         if not cand:
             continue
-        # 剥离紧贴的 "3GPP" 前缀（如 "3GPPRAN1#128" -> "RAN1#128"，"3GPPSA2#178-AH-e" -> "SA2#178-AH-e"）
         c_clean = re.sub(r"^(?:3GPP[\s\-_]*)+", "", cand, flags=re.IGNORECASE).strip()
-        # 1) 匹配 "TSG RAN WG2 #136" / "RAN1#128" / "SA2#178bis" / "CT1 #164" / "SA#114"
         m = re.search(
-            r"\b(?:TSG[\s\-_]*)?(RAN|SA|CT)(?:[\s\-_]*WG)?([1-6])?[\s\-_]*(?:Meeting[\s\-_]*)?(?:#|[-_]|(?:\s+#?))0*(\d{2,4}(?:bis|ter|e)?)\b",
+            r"\b(?:TSG[\s\-_]*)?(RAN|SA|CT)(?:[\s\-_]*WG)?([1-6])?[\s\-_]*(?:Meeting[\s\-_]*)?(?:#|[-_]|(?:\s+#?))0*(\d{2,4})(?:-?(bis|ter|e)\b)?",
             c_clean,
             re.IGNORECASE,
         )
         if m:
             wg = m.group(1).upper() + (m.group(2) or "")
-            return f"{wg}#{m.group(3).lower()}"
-        # 2) 匹配紧凑型如 TSGR2_136 / R2-136 / S2#178 / C1_164
+            sfx = (m.group(4) or "").lower()
+            return f"{wg}#{m.group(3)}{sfx}"
         m2 = re.search(
-            r"\b(?:TSG)?(R[1-6]?|S[1-6]?|C[1-6]?)[#_\-]0*(\d{2,4}(?:bis|ter|e)?)\b",
+            r"\b(?:TSG)?(R[1-6]?|S[1-6]?|C[1-6]?)[#_\-]0*(\d{2,4})(?:-?(bis|ter|e)\b)?",
             c_clean,
             re.IGNORECASE,
         )
         if m2:
-            return _normalize_meeting_code_key(f"{m2.group(1)}#{m2.group(2)}")
-    m_num = re.search(r"#?0*(\d{2,4}(?:bis|ter|e)?)\b", name_text.strip(), re.IGNORECASE)
+            sfx = (m2.group(3) or "").lower()
+            return _normalize_meeting_code_key(f"{m2.group(1)}#{m2.group(2)}{sfx}")
+    m_num = re.search(r"#?0*(\d{2,4})(?:-?(bis|ter|e)\b)?", name_text.strip(), re.IGNORECASE)
     if m_num and group_text.strip():
-        return _normalize_meeting_code_key(f"{group_text.strip()}#{m_num.group(1)}")
+        sfx = (m_num.group(2) or "").lower()
+        return _normalize_meeting_code_key(f"{group_text.strip()}#{m_num.group(1)}{sfx}")
     return ""
 
 
@@ -496,13 +497,132 @@ def _parse_csv_calendar(csv_text: str) -> Dict[str, Dict[str, str]]:
     return out
 
 
+def _parse_portal_meetings_json(records: List[Dict[str, Any]]) -> Dict[str, Dict[str, str]]:
+    """解析 3GPP Portal REST 接口 GetMeetings 返回的 JSON 列表 -> {meeting_code_key: {start_date, end_date, location}}"""
+    out: Dict[str, Dict[str, str]] = {}
+    is_ordinary_map: Dict[str, bool] = {}
+
+    for rec in records or []:
+        if not isinstance(rec, dict):
+            continue
+        status_v = str(rec.get("Status") or "").strip().lower()
+        if status_v and ("cancel" in status_v or "postpon" in status_v):
+            continue
+
+        title_v = str(rec.get("Title") or rec.get("ShortTitle") or "").strip()
+        tb_v = str(rec.get("TB") or "").strip()
+        type_v = str(rec.get("Type") or "").strip().upper()
+        is_ah = (type_v in ("AH", "WS")) or bool(re.search(r"(?:-AH\b|\(AH\)|-LI\b|SWG|Webinar|Workshop)", title_v, re.IGNORECASE))
+
+        mt_key = _extract_meeting_key_from_row(title_v, tb_v)
+        if not mt_key:
+            continue
+
+        start_d = _parse_cal_date_str(str(rec.get("StartDate") or ""))
+        if not start_d:
+            continue
+        end_d = _parse_cal_date_str(str(rec.get("EndDate") or "")) or start_d
+        if end_d < start_d:
+            end_d = start_d
+
+        # 优先使用有效的 LocFreeText（如 "Kobe, JP"、"Incheon, KR"），过滤掉内部申请备注
+        loc_free = str(rec.get("LocFreeText") or "").strip()
+        if "requested via web application" in loc_free.lower():
+            loc_free = ""
+        loc_main = str(rec.get("Location") or "").strip()
+        ctry = str(rec.get("Country") or "").strip()
+        if ctry.lower() in ("null", "none", "n/a", "-"):
+            ctry = ""
+
+        if loc_free:
+            loc = loc_free
+        elif loc_main:
+            if ctry and ctry.lower() not in loc_main.lower() and loc_main.lower() != "online":
+                loc = f"{loc_main}, {ctry}"
+            else:
+                loc = loc_main
+        else:
+            loc = ctry
+
+        if mt_key in out and is_ordinary_map.get(mt_key) and is_ah:
+            continue
+        out[mt_key] = {
+            "start_date": start_d,
+            "end_date": end_d,
+            "location": loc,
+        }
+        is_ordinary_map[mt_key] = not is_ah
+    return out
+
+
+def _fetch_portal_meetings_calendar(sess: requests.Session) -> Dict[str, Dict[str, str]]:
+    """
+    免登录直连 3GPP Portal REST 接口 (GetMeetings)，自动拉取 过去 6 个月 ~ 未来 12 个月 的全部 3GPP 会议日历。
+    """
+    now_dt = datetime.now(timezone(timedelta(hours=8)))
+    start_str = (now_dt - timedelta(days=180)).strftime("%Y-%m-%d 00:00:00")
+    end_str = (now_dt + timedelta(days=365)).strftime("%Y-%m-%d 00:00:00")
+
+    headers = {
+        "Accept": "application/json, text/plain, */*",
+        "Content-Type": "application/json;charset=UTF-8",
+        "Origin": "https://portal.3gpp.org",
+        "Referer": "https://portal.3gpp.org/",
+    }
+
+    all_records: List[Dict[str, Any]] = []
+    page_size = 200
+    for page_idx in range(6):
+        payload = {
+            "getMeetingsInput": {
+                "StartRow": page_idx * page_size,
+                "ResultsPerPage": page_size,
+                "SortBy": "Date",
+                "SortAscending": True,
+                "StartDate": start_str,
+                "EndDate": end_str,
+                "Tbs": [369],
+                "IncludeChildTbs": True,
+                "IncludeNonTBMeetings": False,
+                "Reference": "",
+                "Registered": False,
+            }
+        }
+        try:
+            resp = sess.post(PORTAL_GET_MEETINGS_URL, json=payload, headers=headers, timeout=25)
+            if resp.status_code != 200:
+                break
+            data = resp.json()
+            if isinstance(data, dict) and isinstance(data.get("d"), list):
+                batch = data["d"]
+            elif isinstance(data, list):
+                batch = data
+            else:
+                break
+            if not batch:
+                break
+            all_records.extend(batch)
+            if len(batch) < page_size:
+                break
+        except Exception as ex:
+            print(f"[WARN] 调用 3GPP Portal GetMeetings 第 {page_idx + 1} 页失败: {ex}")
+            break
+
+    if not all_records:
+        return {}
+    return _parse_portal_meetings_json(all_records)
+
+
 def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, str]]:
     """
-    加载 3GPP 官方会议日历（优先级：config/meeting_calendar.csv > config/meeting_calendar.ics > 联网拉取 > config/calendar_cache.json）
+    加载 3GPP 官方会议日历（自动优先在线拉取 + 本地离线兜底）：
+      1) 先加载 config/calendar_cache.json、config/meeting_calendar.ics、config/meeting_calendar.csv 作为离线兜底
+      2) 自动免登录调用 3GPP Portal GetMeetings REST 接口拉取 过去 6 个月 ~ 未来 12 个月 的最新会议日历并覆盖更新
+      3) 回写 config/calendar_cache.json 缓存
     """
     cal_map: Dict[str, Dict[str, str]] = {}
 
-    # 1. 先加载历史缓存作为底层兜底
+    # 1. 历史缓存兜底
     if CALENDAR_CACHE_PATH.is_file():
         try:
             raw_c = json.loads(CALENDAR_CACHE_PATH.read_text(encoding="utf-8"))
@@ -517,23 +637,7 @@ def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, s
         except Exception:
             pass
 
-    # 2. 尝试联网拉取在线 .ics（若可用则补充）
-    fetched_cnt = 0
-    if not CALENDAR_CSV_PATH.is_file():
-        for url in OFFICIAL_CALENDAR_URLS:
-            try:
-                resp = sess.get(url, timeout=15)
-                if resp.status_code == 200 and "BEGIN:VEVENT" in resp.text:
-                    parsed = _parse_ics_calendar(resp.text)
-                    if parsed:
-                        cal_map.update(parsed)
-                        fetched_cnt = len(parsed)
-                        print(f"[CALENDAR] 从 3GPP 在线日历拉取 {fetched_cnt} 场会议会期 ({url})")
-                        break
-            except Exception:
-                continue
-
-    # 3. 优先加载仓库内本地官方导出日历（config/meeting_calendar.ics 与 config/meeting_calendar.csv）
+    # 2. 本地官方导出文件兜底（config/meeting_calendar.ics 与 config/meeting_calendar.csv）
     local_loaded = 0
     if CALENDAR_ICS_PATH.is_file():
         try:
@@ -542,7 +646,7 @@ def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, s
             if parsed_ics:
                 cal_map.update(parsed_ics)
                 local_loaded += len(parsed_ics)
-                print(f"[CALENDAR] 已读取本地官方日历 {CALENDAR_ICS_PATH.name}（{len(parsed_ics)} 场会议）")
+                print(f"[CALENDAR] 已加载本地兜底日历 {CALENDAR_ICS_PATH.name}（{len(parsed_ics)} 场会议）")
         except Exception as ex:
             print(f"[WARN] 解析 {CALENDAR_ICS_PATH} 失败: {ex}")
 
@@ -553,11 +657,17 @@ def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, s
             if parsed_csv:
                 cal_map.update(parsed_csv)
                 local_loaded += len(parsed_csv)
-                print(f"[CALENDAR] 已读取本地官方日历 {CALENDAR_CSV_PATH.name}（{len(parsed_csv)} 场会议）")
-            else:
-                print(f"[WARN] 读取 {CALENDAR_CSV_PATH.name} 未解析出有效会议记录，请检查表头是否包含 Meeting 与 Start Date")
+                print(f"[CALENDAR] 已加载本地兜底日历 {CALENDAR_CSV_PATH.name}（{len(parsed_csv)} 场会议）")
         except Exception as ex:
             print(f"[WARN] 解析 {CALENDAR_CSV_PATH} 失败: {ex}")
+
+    # 3. 在线免登录自动拉取 3GPP Portal GetMeetings（最高新鲜度，覆盖旧数据）
+    fetched_cnt = 0
+    portal_cal = _fetch_portal_meetings_calendar(sess)
+    if portal_cal:
+        cal_map.update(portal_cal)
+        fetched_cnt = len(portal_cal)
+        print(f"[CALENDAR] 已从 3GPP Portal GetMeetings 自动拉取 {fetched_cnt} 场会议会期（覆盖过去6个月~未来1年）")
 
     if (fetched_cnt > 0 or local_loaded > 0) and cal_map:
         try:
@@ -568,7 +678,7 @@ def load_3gpp_official_calendar(sess: requests.Session) -> Dict[str, Dict[str, s
     elif cal_map:
         print(f"[CALENDAR] 使用本地缓存日历 ({len(cal_map)} 场会议)")
     else:
-        print("[CALENDAR] 未找到本地 config/meeting_calendar.csv 且在线日历不可达，将仅从日程文档内部推断日期")
+        print("[CALENDAR] 未获取到在线或本地日历，将仅从日程文档内部推断日期")
     return cal_map
 
 
