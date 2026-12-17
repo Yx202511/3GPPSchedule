@@ -767,12 +767,10 @@
         "schedule",
         "time plan",
         "timeplan",
-        "timetable",
-        "agenda"
+        "timetable"
       ],
       "tdoc_regex_patterns": [
-        "^C6-\\d{4}01\\b",
-        "^C6-\\d{4}1[14-7]\\b"
+        "^C6-\\d{4}01\\b"
       ],
       "exclude_keywords": [
         "agenda.csv",

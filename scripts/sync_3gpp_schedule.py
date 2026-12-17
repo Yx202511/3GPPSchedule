@@ -1619,7 +1619,9 @@ def normalize_time_slot(text: str) -> str:
     compact = re.sub(r"\s+", " ", str(text or "")).strip()
     if not compact:
         return ""
-    m = TIME_SLOT_RE.search(compact)
+    # 剥离议题号区间（如 "AI 9.11 - 9.15"），避免点号被误判为时间段
+    compact_no_ai = re.sub(r"\b(?:AI|Agenda(?:\s*Item)?)\s*[:#]?\s*\d+(?:\.\d+)+(?:\s*[-–—~]\s*\d+(?:\.\d+)+)?", " ", compact, flags=re.IGNORECASE)
+    m = TIME_SLOT_RE.search(compact_no_ai)
     if m:
         sh = _to_24h(int(m.group(1)), m.group(3))
         sm = m.group(2)
@@ -1637,14 +1639,18 @@ def normalize_time_slot(text: str) -> str:
     if m_eom:
         return f"{int(m_eom.group(1)):02d}:{m_eom.group(2)}-EOM"
     # 兼容简写小时区间（如 SA3 的 "8- 9am", "9 -10:30am", "11-12:30pm", "4 – 5:30 pm", "5:40 - 7 .00 pm"）
-    compact_dot = re.sub(r"(\d)\s*\.\s*(\d{2})", r"\1:\2", compact)
-    m_sh = re.search(
-        r"(?:^|[^0-9])([01]?\d|2[0-3])(?:[:\.h]([0-5]\d))?\s*(am|pm)?\s*(?:[-–—~]|to)+\s*"
-        r"([01]?\d|2[0-3])(?:[:\.h]([0-5]\d))?\s*(am|pm)?(?=$|[^0-9])",
-        compact_dot,
-        re.IGNORECASE,
-    )
-    if m_sh and (m_sh.group(2) or m_sh.group(5) or m_sh.group(3) or m_sh.group(6)):
+    # 严格要求长度 <= 45 且含 am/pm 或冒号，避免把议题号区间（如 "9.11 - 9.15"）误判为时间段
+    if len(compact) <= 45 and (re.search(r"(?:am|pm)\b", compact, re.IGNORECASE) or ":" in compact):
+        compact_dot = re.sub(r"(\d)\s*\.\s*(\d{2})", r"\1:\2", compact)
+        m_sh = re.search(
+            r"(?:^|[^0-9])([01]?\d|2[0-3])(?:[:\.h]([0-5]\d))?\s*(am|pm)?\s*(?:[-–—~]|to)+\s*"
+            r"([01]?\d|2[0-3])(?:[:\.h]([0-5]\d))?\s*(am|pm)?(?=$|[^0-9])",
+            compact_dot,
+            re.IGNORECASE,
+        )
+    else:
+        m_sh = None
+    if m_sh and (m_sh.group(3) or m_sh.group(6) or (m_sh.group(2) and m_sh.group(5))):
         h1, m1_s, ap1 = int(m_sh.group(1)), m_sh.group(2) or "00", m_sh.group(3)
         h2, m2_s, ap2 = int(m_sh.group(4)), m_sh.group(5) or "00", m_sh.group(6)
         # 若只有结束时间带 am/pm（如 "4 - 5:30 pm" 或 "8-9am"），按合理逻辑推断开始时间
@@ -1971,7 +1977,7 @@ def parse_2d_table(
     # ==========================================================================
     # 模式 A：清单列表（显式有 Topic 列且有 Room/Agenda 列，支持 Start+End 分列）
     # ==========================================================================
-    if col_topic != -1 and (col_room != -1 or col_agenda != -1 or col_chair != -1 or col_time != -1):
+    if col_topic != -1 and (col_room != -1 or col_agenda != -1 or (col_chair != -1 and len(headers) <= 5)):
         cur_day_raw = forced_day_hint
         cur_time = ""
         for row in cleaned_rows[data_start_idx:]:
@@ -2139,6 +2145,119 @@ def parse_docx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
     return all_items
 
 
+def _parse_pptx_freeform_slide(slide, start_date: str, default_type: str) -> List[Dict[str, Any]]:
+    """
+    针对无标准 PPT 表格、由自由漂浮文本框拼成的日程页（如 RAN5 RF GroupTimeTable.pptx），
+    按文本框 (left, top, width, height) 坐标聚类星期列与 AM/PM 时段行并提取日程。
+    """
+    shapes = []
+    for z_idx, sh in enumerate(slide.shapes):
+        if not sh.has_text_frame:
+            continue
+        txt = re.sub(r"[ \t]+", " ", sh.text_frame.text.replace("\r\n", "\n").replace("\r", "\n")).strip()
+        if not txt:
+            continue
+        shapes.append({
+            "z": z_idx,
+            "l": int(sh.left),
+            "t": int(sh.top),
+            "w": int(sh.width),
+            "h": int(sh.height),
+            "cx": int(sh.left) + int(sh.width) // 2,
+            "cy": int(sh.top) + int(sh.height) // 2,
+            "txt": txt,
+        })
+    if len(shapes) < 10:
+        return []
+
+    # 1. 识别星期列头（如 "16-Mon", "17-Tue", "18-Wed", "19-Thu", "20-Fri"），同列叠放旧图层时取最上层 z-order
+    day_cols_by_wd: Dict[int, Dict[str, Any]] = {}
+    for s in shapes:
+        if len(s["txt"]) <= 20 and s["h"] < 900000:
+            wd = detect_weekday(s["txt"])
+            if wd is not None and not re.search(r"day\s+starts|lunch|break|timetable", s["txt"], re.IGNORECASE):
+                prev = day_cols_by_wd.get(wd)
+                if prev is None or s["z"] > prev["z"]:
+                    day_cols_by_wd[wd] = s
+    if len(day_cols_by_wd) < 3:
+        return []
+
+    day_cols = sorted(day_cols_by_wd.values(), key=lambda x: x["l"])
+    header_bottom = max(c["t"] + c["h"] for c in day_cols)
+    min_col_left = min(c["l"] for c in day_cols) - 250000
+
+    # 2. 识别左侧时段带（AM / PM）
+    am_band = None
+    pm_band = None
+    for s in shapes:
+        if s["l"] < min_col_left and len(s["txt"]) <= 12:
+            low = s["txt"].lower().strip()
+            if low == "am":
+                am_band = (s["t"], s["t"] + s["h"])
+            elif low == "pm":
+                pm_band = (s["t"], s["t"] + s["h"])
+
+    # 3. 将正文文本框归入对应星期列与 AM/PM 时段
+    day_header_ids = {c["z"] for c in day_cols}
+    # 过滤掉所有重叠在表头区的旧星期标签
+    items: List[Dict[str, Any]] = []
+    buckets: Dict[Tuple[int, str], List[Tuple[int, str]]] = defaultdict(list)
+
+    for s in shapes:
+        if s["z"] in day_header_ids:
+            continue
+        if s["t"] < header_bottom - 350000:
+            continue
+        if s["l"] < min_col_left:
+            continue
+        low = s["txt"].lower()
+        if re.match(r"^(?:lunch|break|day\s+starts|thu:\s*lunch)", low):
+            continue
+        if len(s["txt"]) <= 16 and detect_weekday(s["txt"]) is not None:
+            continue
+        # 跳过纯小标签（如 "NR- RF" 侧边竖条如果太短且无细节可合并，保留有实质内容的框）
+        best_col = min(day_cols, key=lambda c: abs(s["cx"] - c["cx"]))
+        if abs(s["cx"] - best_col["cx"]) > max(best_col["w"], 1200000):
+            continue
+        slot_lbl = "AM"
+        if pm_band and s["cy"] >= pm_band[0] - 150000:
+            slot_lbl = "PM"
+        elif am_band and s["cy"] > am_band[1] + 150000:
+            slot_lbl = "PM"
+        wd = detect_weekday(best_col["txt"])
+        if wd is None:
+            continue
+        buckets[(wd, slot_lbl)].append((s["t"], s["txt"]))
+
+    for (wd, slot_lbl), entries in sorted(buckets.items(), key=lambda x: (x[0][0], 0 if x[0][1] == "AM" else 1)):
+        entries.sort(key=lambda x: x[0])
+        # 合并同一天同一时段（AM/PM）的文本块，避免零碎碎片
+        merged_lines: List[str] = []
+        for _, t_val in entries:
+            if not is_non_session_cell(t_val) and t_val not in merged_lines:
+                merged_lines.append(t_val)
+        if not merged_lines:
+            continue
+        topic_txt = "\n".join(merged_lines)
+        day_lbl = WEEKDAY_CANON[wd]
+        sch_date = _weekday_date_in_meeting_week(wd, start_date)
+        ext_ag, ext_ch = extract_agenda_and_chair(topic_txt)
+        items.append({
+            "day_label": day_lbl,
+            "schedule_date": sch_date,
+            "day_display": f"{sch_date} {day_lbl}".strip() if sch_date else day_lbl,
+            "time_slot": slot_lbl,
+            "room": "RF Group Room",
+            "session_type": default_type,
+            "agenda_item": ext_ag,
+            "topic": topic_txt,
+            "chair_or_lead": ext_ch,
+            "status": "Normal",
+            "notes": "",
+        })
+    return items
+
+
 def parse_pptx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> List[Dict[str, Any]]:
     if PptxPresentation is None:
         raise RuntimeError("未安装 python-pptx")
@@ -2162,9 +2281,12 @@ def parse_pptx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
                     break
             if day_hint:
                 break
-        for tbl in tables:
-            grid = [[cell.text.strip() for cell in row.cells] for row in tbl.rows]
-            all_items.extend(parse_2d_table(grid, start_date, default_type, forced_day_hint=day_hint))
+        if tables:
+            for tbl in tables:
+                grid = [[cell.text.strip() for cell in row.cells] for row in tbl.rows]
+                all_items.extend(parse_2d_table(grid, start_date, default_type, forced_day_hint=day_hint))
+        else:
+            all_items.extend(_parse_pptx_freeform_slide(slide, start_date, default_type))
     return all_items
 
 
@@ -2342,8 +2464,8 @@ def extract_meeting_meta_from_text(text: str) -> Dict[str, str]:
     return out
 
 
-def extract_file_meeting_meta(filename: str, raw_bytes: bytes) -> Dict[str, str]:
-    meta = {"start_date": "", "end_date": "", "location": ""}
+def extract_file_meeting_meta(filename: str, raw_bytes: bytes, wg_name: str = "") -> Dict[str, str]:
+    meta = {"start_date": "", "end_date": "", "location": "", "meeting_code": ""}
     for sub_name, sub_bytes in unpack_file_bytes(filename, raw_bytes):
         low = sub_name.lower()
         chunks: List[str] = []
@@ -2386,6 +2508,14 @@ def extract_file_meeting_meta(filename: str, raw_bytes: bytes) -> Dict[str, str]
                 meta["end_date"] = cand["end_date"]
             if cand["location"] and not meta["location"]:
                 meta["location"] = cand["location"]
+            if wg_name and not meta["meeting_code"]:
+                m_mc = re.search(
+                    rf"\b(?:3GPP\s+)?(?:TSG[\s\-]*)?{re.escape(wg_name.upper())}\s*(?:Meeting\s*)?#\s*0*(\d{{2,4}})(?:-?(bis|ter|e)\b)?",
+                    head_txt[:600],
+                    re.IGNORECASE,
+                )
+                if m_mc:
+                    meta["meeting_code"] = f"{wg_name.upper()}#{m_mc.group(1)}{(m_mc.group(2) or '').lower()}"
     return meta
 
 
@@ -2615,8 +2745,20 @@ def sync_discovered_meeting(
         resp = sess.get(f["url"], timeout=35)
         resp.raise_for_status()
         fetched_blobs.append((f, resp.content))
-        if not eff_start or not eff_loc:
-            fmeta = extract_file_meeting_meta(f["name"], resp.content)
+        need_code = (not detected_code) or ("(latest)" in detected_code.lower()) or ("(plenary latest)" in detected_code.lower())
+        if not eff_start or not eff_loc or need_code:
+            fmeta = extract_file_meeting_meta(f["name"], resp.content, wg_name=mt_cfg.get("wg_name", ""))
+            if need_code and fmeta.get("meeting_code"):
+                detected_code = fmeta["meeting_code"]
+                mt_id = canonical_meeting_id(detected_code, fallback_id=mt_cfg.get("id") or "MEETING")
+                out_file = DATA_DIR / f"{mt_id}.json"
+                cal_meta2 = lookup_calendar_meta(cal_map or {}, mt_cfg.get("wg_name", ""), detected_code)
+                if not eff_start and cal_meta2.get("start_date"):
+                    eff_start = cal_meta2["start_date"]
+                if not eff_end and cal_meta2.get("end_date"):
+                    eff_end = cal_meta2["end_date"]
+                if not eff_loc and cal_meta2.get("location"):
+                    eff_loc = cal_meta2["location"]
             if not eff_start and fmeta["start_date"]:
                 eff_start = fmeta["start_date"]
             if not eff_end and fmeta["end_date"]:

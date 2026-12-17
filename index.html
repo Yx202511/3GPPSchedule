@@ -221,6 +221,9 @@
     tr.is-cancelled { opacity: 0.72; background: #f8fafc; }
     tr.is-cancelled .topic-txt { text-decoration: line-through; color: #64748b; }
     tr.is-done { opacity: 0.65; }
+    tr.is-today { background: #f0fdf4 !important; }
+    .mx-day-head.is-today { background: #dcfce7; color: #166534; border-bottom-color: #86efac; }
+    .pill-btn.today-on { background: #dcfce7; border-color: #22c55e; color: #15803d; }
 
     .star-btn {
       background: transparent; border: none; padding: 0 3px; font-size: 16px; cursor: pointer;
@@ -338,6 +341,7 @@
             <option value="Online">🟢 Online Only</option>
             <option value="Offline">🟠 Offline Only</option>
           </select>
+          <button type="button" class="pill-btn" id="btnToday" onclick="toggleTodayFilter()" style="display:none;" title="Filter to today's sessions">📍 Today</button>
           <button type="button" class="pill-btn" id="btnOnlyStar" onclick="toggleOnlyStarred()">⭐ Starred (<span id="starCnt">0</span>)</button>
           <button type="button" class="pill-btn" id="btnOnlyChanged" onclick="toggleOnlyChanged()" style="display:none;">🔄 Changed (<span id="chgCnt">0</span>)</button>
           <button type="button" class="pill-btn" id="btnReset" style="display:none;color:#b45309;border-color:#fcd34d;background:#fffbeb;" onclick="resetFilters()">✕ Reset</button>
@@ -465,7 +469,36 @@
       onWgFilterChange(val);
     }
     document.addEventListener("click", () => { closeHdrMenu(); closeWgPanel(); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") { closeHdrMenu(); closeWgPanel(); } });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { closeHdrMenu(); closeWgPanel(); return; }
+      const tag = (e.target && e.target.tagName || "").toLowerCase();
+      const inInput = tag === "input" || tag === "textarea" || tag === "select";
+      if ((e.key === "/" && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")) {
+        const qEl = document.getElementById("fQuery");
+        if (qEl) { e.preventDefault(); qEl.focus(); qEl.select(); }
+      }
+    });
+
+    function getTodayYmd() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    }
+    function findTodayDayOption() {
+      const t = getTodayYmd();
+      const fDay = document.getElementById("fDay");
+      if (!fDay) return "";
+      for (const opt of fDay.options) {
+        if (opt.value && opt.value.startsWith(t)) return opt.value;
+      }
+      return "";
+    }
+    function toggleTodayFilter() {
+      const fDay = document.getElementById("fDay");
+      const todayOpt = findTodayDayOption();
+      if (!fDay || !todayOpt) return;
+      fDay.value = (fDay.value === todayOpt) ? "" : todayOpt;
+      renderAll();
+    }
 
     function inferDateFromMeetingStart(dayLbl) {
       const s = String((STATE.meeting && STATE.meeting.start_date) || "").trim();
@@ -817,6 +850,13 @@
       chgBtn.style.display = changedTotal > 0 ? "inline-flex" : "none";
       chgBtn.classList.toggle("chg-on", STATE.onlyChanged);
 
+      const todayOptVal = findTodayDayOption();
+      const todayBtn = document.getElementById("btnToday");
+      if (todayBtn) {
+        todayBtn.style.display = todayOptVal ? "inline-flex" : "none";
+        todayBtn.classList.toggle("today-on", Boolean(todayOptVal && document.getElementById("fDay").value === todayOptVal));
+      }
+
       const hasF = Boolean(
         document.getElementById("fQuery").value.trim() ||
         document.getElementById("fDay").value ||
@@ -887,7 +927,8 @@
             grid.get(gk).push(entry);
           }
           dayRoomsOrder.sort((a, b) => roomRank(a).localeCompare(roomRank(b), undefined, { numeric: true }));
-          html += `<div class="mx-wrap"><div class="mx-day-head"><span>📅 ${esc(dayKey)}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} sessions · ${dayRoomsOrder.length} rooms</span></div>`;
+          const isTodayHdr = dayKey.startsWith(getTodayYmd());
+          html += `<div class="mx-wrap"><div class="mx-day-head ${isTodayHdr ? "is-today" : ""}"><span>📅 ${esc(dayKey)}${isTodayHdr ? " · Today" : ""}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} sessions · ${dayRoomsOrder.length} rooms</span></div>`;
           html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">Time Slot</th>${dayRoomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
           for (const ts of times) {
             html += `<tr><td style="font-weight:700;color:#334155;white-space:nowrap;background:#fafbfd;">${esc(ts)}</td>`;
@@ -949,7 +990,8 @@
                 const isCan = it.status === "Cancelled";
                 const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
                 const isConf = conflicts.has(idx);
-                const rCls = [isConf ? "is-conflict" : "", isCan ? "is-cancelled" : (it.status === "Done" ? "is-done" : (isChg ? "is-changed" : ""))].filter(Boolean).join(" ");
+                const isTodayRow = normalizeDayLabel(it).startsWith(getTodayYmd());
+                const rCls = [isConf ? "is-conflict" : "", isCan ? "is-cancelled" : (it.status === "Done" ? "is-done" : (isChg ? "is-changed" : (isTodayRow ? "is-today" : "")))].filter(Boolean).join(" ");
                 const myNote = getMyNote(it);
                 const docMeta = [it.chair_or_lead ? `👤 ${it.chair_or_lead}` : "", it.notes || ""].filter(Boolean).join(" · ");
                 return `
