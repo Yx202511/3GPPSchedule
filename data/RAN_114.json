@@ -9,7 +9,7 @@
     "location": "Boston, US",
     "experimental": true
   },
-  "last_synced_at": "2026-12-17 09:46 (UTC+8)",
+  "last_synced_at": "2026-12-17 09:59 (UTC+8)",
   "source_files": [
     "RAN#114 time plan v08.zip"
   ],
@@ -17,10 +17,10 @@
     "https://www.3gpp.org/ftp/tsg_ran/TSG_RAN/TSGR_114/Invitation/RAN%23114%20time%20plan%20v08.zip"
   ],
   "source_sig": "RAN#114 time plan v08.zip@2026/12/09 23:43",
-  "content_hash": "dc6f881e6bc7b8b8",
+  "content_hash": "ff29a547826e61b7",
   "diff_stats": {
     "new": 0,
-    "updated": 33,
+    "updated": 0,
     "cancelled": 0
   },
   "items": [
@@ -34,10 +34,10 @@
       "agenda_item": "",
       "topic": "Opening at 09:00\n\nIncoming LSs, WG reports, early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 09:00-10:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -49,10 +49,10 @@
       "agenda_item": "",
       "topic": "Early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 11:00-12:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -64,10 +64,10 @@
       "agenda_item": "",
       "topic": "Main (12:30~13:30): Rel-21 Package (RAN1/2/3 Others) \nBreakout (12:30~13:30):\nRel-21 Package (RAN4 NTN)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 12:30-13:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -79,10 +79,10 @@
       "agenda_item": "",
       "topic": "Early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 14:00-15:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -94,10 +94,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: 6G Diverse device types",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 15:30-16:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -109,10 +109,10 @@
       "agenda_item": "",
       "topic": "Early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 16:00-18:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -124,10 +124,10 @@
       "agenda_item": "",
       "topic": "Main: Rel-21 Package (RAN4 Others)\nBreakout: Rel-20 NTN DL compensation",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Mon 18:00-19:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -139,10 +139,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: Rel-21 Package (RAN1/2/3 NTN)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 08:00-09:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -154,10 +154,10 @@
       "agenda_item": "",
       "topic": "Early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 09:00-10:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -169,10 +169,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: TBD",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 10:30-11:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -184,10 +184,10 @@
       "agenda_item": "",
       "topic": "Early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 11:00-12:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -199,10 +199,10 @@
       "agenda_item": "",
       "topic": "6G spec modernization (12:30~13:30 in RAN main room)\nBreakout (12:30~13:30): \n6G Diverse device types",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 12:30-13:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -214,10 +214,10 @@
       "agenda_item": "",
       "topic": "6G migration options, early items",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 14:00-15:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -229,10 +229,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: Rel-20 NTN DL compensation",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 15:30-16:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -244,10 +244,10 @@
       "agenda_item": "",
       "topic": "Early items / 1st sweep",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 16:00-18:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -259,10 +259,10 @@
       "agenda_item": "",
       "topic": "Main: Rel-21 Package (RAN1/2/3 Others)\nBreakout: Rel-21 Package (RAN4 NTN)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Tue 18:00-19:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -274,10 +274,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: Rel-20 NTN DL compensation",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 08:00-09:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -289,10 +289,10 @@
       "agenda_item": "",
       "topic": "1st sweep / comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 09:00-10:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -304,10 +304,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: Rel-20 NTN 8 SSB",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 10:30-11:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -319,10 +319,10 @@
       "agenda_item": "",
       "topic": "1st sweep / comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 11:00-12:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -334,10 +334,10 @@
       "agenda_item": "",
       "topic": "Main (12:30~13:30): 6G Diverse device types \nBreakout (12:30~13:30): Rel-21 Package (RAN1/2/3 NTN)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 12:30-13:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -349,10 +349,10 @@
       "agenda_item": "",
       "topic": "Comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 14:00-15:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -364,10 +364,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: Rel-21 Package (RAN1/2/3 Others)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 15:30-16:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -379,10 +379,10 @@
       "agenda_item": "",
       "topic": "Comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 16:00-18:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -394,10 +394,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: Rel-21 Package (RAN4 NTN)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Wed 18:00-19:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -409,10 +409,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: TBD",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 08:00-09:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -424,10 +424,10 @@
       "agenda_item": "",
       "topic": "Comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 09:00-10:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -439,10 +439,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: TBD",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 10:30-11:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -454,10 +454,10 @@
       "agenda_item": "",
       "topic": "Comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 11:00-12:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -469,10 +469,10 @@
       "agenda_item": "",
       "topic": "Main (12:30~13:30): TBD \nBreakout (12:30~13:30): TBD",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 12:30-13:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -484,10 +484,10 @@
       "agenda_item": "",
       "topic": "Migrations, Comebacks",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 14:00-15:30 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -499,10 +499,10 @@
       "agenda_item": "",
       "topic": "Main: TBD\nBreakout: TBD",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 15:30-16:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -514,10 +514,10 @@
       "agenda_item": "",
       "topic": "Comebacks\n\nClosing by 17:00",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: Thu 16:00-18:00 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     }
   ],
   "experimental": true
