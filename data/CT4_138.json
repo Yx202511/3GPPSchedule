@@ -9,7 +9,7 @@
     "location": "Calgary",
     "experimental": true
   },
-  "last_synced_at": "2026-12-17 10:42 (UTC+8)",
+  "last_synced_at": "2026-12-17 11:04 (UTC+8)",
   "source_files": [
     "C4-265004.zip"
   ],
@@ -19,7 +19,7 @@
   "source_sig": "C4-265004.zip@2026/11/16",
   "content_hash": "c2f76e8f3f2296f0",
   "diff_stats": {
-    "new": 44,
+    "new": 0,
     "updated": 0,
     "cancelled": 0
   },
@@ -36,7 +36,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -51,7 +51,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -66,7 +66,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -81,7 +81,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -96,7 +96,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -111,7 +111,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -126,7 +126,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -141,7 +141,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -156,7 +156,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -171,7 +171,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -186,7 +186,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -201,7 +201,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -216,7 +216,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -231,7 +231,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -246,7 +246,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -261,7 +261,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -276,7 +276,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -291,7 +291,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -306,7 +306,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -321,7 +321,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -336,7 +336,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -351,7 +351,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -366,7 +366,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -381,7 +381,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -396,7 +396,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -411,7 +411,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -426,7 +426,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -441,7 +441,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -456,7 +456,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -471,7 +471,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -486,7 +486,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -501,7 +501,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -516,7 +516,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -531,7 +531,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -546,7 +546,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -561,7 +561,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -576,7 +576,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -591,7 +591,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -606,7 +606,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -621,7 +621,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -636,7 +636,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -651,7 +651,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -666,7 +666,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {
@@ -681,7 +681,7 @@
       "chair_or_lead": "",
       "status": "Normal",
       "notes": "",
-      "change_flag": "NEW",
+      "change_flag": "",
       "prev_schedule_info": ""
     },
     {

@@ -9,7 +9,7 @@
     "location": "Calgary",
     "experimental": true
   },
-  "last_synced_at": "2026-12-17 10:40 (UTC+8)",
+  "last_synced_at": "2026-12-17 11:00 (UTC+8)",
   "source_files": [
     "S5-264903rev3 SA5#170TimePlan.docx"
   ],
@@ -17,10 +17,10 @@
     "https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/SA5/Inbox/Drafts/timeplan/S5-264903rev3%20SA5%23170TimePlan.docx"
   ],
   "source_sig": "S5-264903rev3 SA5#170TimePlan.docx@2026/11/19 17:22",
-  "content_hash": "e603f676e836b6be",
+  "content_hash": "524cc4ed326df95a",
   "diff_stats": {
     "new": 0,
-    "updated": 18,
+    "updated": 0,
     "cancelled": 0
   },
   "items": [
@@ -274,10 +274,10 @@
       "agenda_item": "",
       "topic": "CH",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-16 Mon Q5 · Breakout 1"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -289,10 +289,10 @@
       "agenda_item": "",
       "topic": "Main",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-16 Mon Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -304,10 +304,10 @@
       "agenda_item": "6.20.6.4",
       "topic": "(Rel-20) 6G\n\n6.20.6.4 KSM - 29 \n(0/150m)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-16 Mon Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Mon",
@@ -319,10 +319,10 @@
       "agenda_item": "",
       "topic": "Plenary: 211 (Floor 2)\nMain (OAM): 211 (Floor 2)\nCH SWG: 227 (Floor 2)",
       "chair_or_lead": "oor 2",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-16 Mon Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -589,10 +589,10 @@
       "agenda_item": "",
       "topic": "CH",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-17 Tue Q5 · Breakout 1"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -604,10 +604,10 @@
       "agenda_item": "",
       "topic": "Main",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-17 Tue Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -619,10 +619,10 @@
       "agenda_item": "6.20.6.6",
       "topic": "(Rel-20) 6G\n\n6.20.6.6 NDT Cont. - 19\n(/95m)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-17 Tue Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -634,10 +634,10 @@
       "agenda_item": "",
       "topic": "Self-funded social\nStop at 18:55",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-17 Tue Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Tue",
@@ -649,10 +649,10 @@
       "agenda_item": "",
       "topic": "Plenary: 211 (Floor 2)\nMain (OAM): 211 (Floor 2)\nCH SWG: 227 (Floor 2)",
       "chair_or_lead": "oor 2",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-17 Tue Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -919,10 +919,10 @@
       "agenda_item": "",
       "topic": "CH",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-18 Wed Q5 · Breakout 2"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -934,10 +934,10 @@
       "agenda_item": "",
       "topic": "Main",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-18 Wed Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -949,10 +949,10 @@
       "agenda_item": "6.20.6.2, 6.20.6.0",
       "topic": "(Rel-20) 6G\n\n6.20.6.2 HLS - 15\n(60m)\n\n\n\n\n6.20.6.0 Others– 28\n(/90m)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-18 Wed Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Wed",
@@ -964,10 +964,10 @@
       "agenda_item": "",
       "topic": "Plenary: 211 (Floor 2)\nMain (OAM): 211 (Floor 2)\nCH SWG: 227 (Floor 2)",
       "chair_or_lead": "oor 2",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-18 Wed Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -1249,10 +1249,10 @@
       "agenda_item": "",
       "topic": "CH",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-19 Thu Q5 · Breakout 1"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -1264,10 +1264,10 @@
       "agenda_item": "",
       "topic": "Main",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-19 Thu Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -1279,10 +1279,10 @@
       "agenda_item": "",
       "topic": "(Rel-20) 6G\n(Rel-20) 5GA\n (Maintenance)\n\nRevision session\n(online)",
       "chair_or_lead": "",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-19 Thu Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Thu",
@@ -1294,10 +1294,10 @@
       "agenda_item": "",
       "topic": "Plenary: 211 (Floor 2)\nMain (OAM): 211 (Floor 2)\nCH SWG: 227 (Floor 2)",
       "chair_or_lead": "oor 2",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-19 Thu Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     },
     {
       "day_label": "Fri",
@@ -1474,10 +1474,10 @@
       "agenda_item": "",
       "topic": "Plenary: 211 (Floor 2)\nMain (OAM): 211 (Floor 2)\nCH SWG: 227 (Floor 2)",
       "chair_or_lead": "oor 2",
-      "status": "Changed",
+      "status": "Normal",
       "notes": "",
-      "change_flag": "UPDATED",
-      "prev_schedule_info": "Prev: 2026-11-20 Fri Q5 · Main Room"
+      "change_flag": "",
+      "prev_schedule_info": ""
     }
   ],
   "experimental": true
