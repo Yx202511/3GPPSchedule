@@ -569,31 +569,10 @@
     }
 
     function isMeetingExperimental(mObj, entryObj, itemsArr = null) {
-      if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental))) return true;
-      const now = new Date();
-      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      let endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
-      const startStr = String((mObj && mObj.start_date) || (entryObj && entryObj.start_date) || "").trim();
-      if (!endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) {
-        const dt = new Date(startStr + "T00:00:00Z");
-        dt.setUTCDate(dt.getUTCDate() + 4);
-        endStr = dt.toISOString().slice(0, 10);
-      }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(endStr) && endStr < todayYmd) return true;
-      if (Array.isArray(itemsArr) && itemsArr.length) {
-        const itemDates = itemsArr.map(x => String(x.schedule_date || "").trim()).filter(s => /^20\d{2}-\d{2}-\d{2}$/.test(s)).sort();
-        if (itemDates.length && itemDates[itemDates.length - 1] < todayYmd) return true;
-      }
-      const wg = String((mObj && mObj.wg_name) || (entryObj && entryObj.wg_name) || "").trim().toUpperCase();
-      const seq = parseMeetingSeqNum((mObj && mObj.meeting_code) || (entryObj && entryObj.meeting_code));
-      if (wg && seq !== null && Array.isArray(STATE.manifest)) {
-        for (const other of STATE.manifest) {
-          if (String(other.wg_name || "").trim().toUpperCase() !== wg) continue;
-          const oSeq = parseMeetingSeqNum(other.meeting_code);
-          if (oSeq !== null && oSeq > seq) return true;
-        }
-      }
-      return false;
+      const st = getMeetingPhaseStatus(mObj, entryObj, itemsArr);
+      if (st.key === "live" || st.key === "upcoming") return false;
+      if (st.key === "ended") return true;
+      return Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental));
     }
 
     function populateFacets() {
@@ -748,10 +727,17 @@
       document.getElementById("matchHint").textContent = `Showing ${list.length} / ${STATE.items.length} sessions`;
 
       const banners = [];
-      if (STATE.experimental) {
+      const curPhase = getMeetingPhaseStatus(STATE.meeting, STATE.meeting, STATE.items);
+      if (curPhase.key === "ended") {
+        banners.push(
+          `<div class="banner" style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #64748b;color:#334155;">` +
+            `<span>⚪ <b>Concluded Meeting:</b> This meeting has ended and is archived here for reference.</span>` +
+          `</div>`
+        );
+      } else if (STATE.experimental) {
         banners.push(
           `<div class="banner experimental">` +
-            `<span>🧪 <b>Experimental / Archived Schedule:</b> This meeting schedule is marked as experimental or has already concluded and is kept for reference only.</span>` +
+            `<span>🧪 <b>Experimental Schedule:</b> This schedule is marked as experimental for reference only.</span>` +
           `</div>`
         );
       }
@@ -1204,7 +1190,20 @@
         }
         const filtered = rebuildWgAndMeetingSelectors();
         const pool = filtered.length ? filtered : STATE.manifest;
-        const targetId = STATE.currentMeetingId || urlMt || (pool[0] ? pool[0].id : "");
+        let defaultEntry = pool[0] || null;
+        if (!STATE.currentMeetingId && !urlMt && !urlWg && pool.length) {
+          const ranPrefOrder = ["RAN2", "RAN1", "RAN", "RAN3", "RAN4", "RAN5"];
+          const ranPool = pool.filter(m => inferWgName(m).startsWith("RAN"));
+          if (ranPool.length) {
+            ranPool.sort((a, b) => {
+              const ia = ranPrefOrder.indexOf(inferWgName(a));
+              const ib = ranPrefOrder.indexOf(inferWgName(b));
+              return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+            });
+            defaultEntry = ranPool[0];
+          }
+        }
+        const targetId = STATE.currentMeetingId || urlMt || (defaultEntry ? defaultEntry.id : "");
         await loadMeetingById(targetId, manualNotify);
       } catch (e) {
         document.getElementById("hdrMeta").textContent = "Failed to load manifest";

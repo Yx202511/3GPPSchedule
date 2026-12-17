@@ -771,7 +771,8 @@
         "agenda"
       ],
       "tdoc_regex_patterns": [
-        "^C6-\\d{4}(?:01|11|1[4-7])\\b"
+        "^C6-\\d{4}01\\b",
+        "^C6-\\d{4}1[14-7]\\b"
       ],
       "exclude_keywords": [
         "agenda.csv",

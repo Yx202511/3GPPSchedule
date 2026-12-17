@@ -116,7 +116,7 @@ NON_ROOM_HEADERS = {
 NON_SESSION_EXACT_RE = re.compile(
     r"^(?:"
     r"-+|—+|/+|n/?a|tbd|free|empty|none|blank|6gr|"
-    r"no\s+(?:meeting|session|sessions|plenary|breakout)s?|"
+    r"no\s+(?:meeting|session|sessions|plenary|breakout|parallel\s+offlines?(?:\s+with\s+main\s+session)?)s?|"
     r"(?:morning|afternoon|evening|mid-?morning|mid-?afternoon)?\s*(?:coffee|tea|refreshment)\s*(?:break)?|"
     r"(?:coffee|tea|lunch|plenary|short|health)\s*break|"
     r"lunch(?:\s+break)?|early\s+dinner|dinner|welcome\s+reception|social\s+event|"
@@ -1537,7 +1537,7 @@ def is_non_session_cell(text: str) -> bool:
 
 
 def detect_weekday(text: str) -> Optional[int]:
-    s = str(text or "").strip().lower()
+    s = re.sub(r"([a-z])-([a-z])", r"\1\2", str(text or "").strip().lower())
     if not s:
         return None
     for tok, idx in WEEKDAY_MAP.items():
@@ -1636,6 +1636,27 @@ def normalize_time_slot(text: str) -> str:
     m_eom = re.search(r"\b([01]?\d|2[0-3])[:\.]([0-5]\d)\s*[-–—~]\s*(EOM|End)\b", compact, re.IGNORECASE)
     if m_eom:
         return f"{int(m_eom.group(1)):02d}:{m_eom.group(2)}-EOM"
+    # 兼容简写小时区间（如 SA3 的 "8- 9am", "9 -10:30am", "11-12:30pm", "4 – 5:30 pm", "5:40 - 7 .00 pm"）
+    compact_dot = re.sub(r"(\d)\s*\.\s*(\d{2})", r"\1:\2", compact)
+    m_sh = re.search(
+        r"(?:^|[^0-9])([01]?\d|2[0-3])(?:[:\.h]([0-5]\d))?\s*(am|pm)?\s*(?:[-–—~]|to)+\s*"
+        r"([01]?\d|2[0-3])(?:[:\.h]([0-5]\d))?\s*(am|pm)?(?=$|[^0-9])",
+        compact_dot,
+        re.IGNORECASE,
+    )
+    if m_sh and (m_sh.group(2) or m_sh.group(5) or m_sh.group(3) or m_sh.group(6)):
+        h1, m1_s, ap1 = int(m_sh.group(1)), m_sh.group(2) or "00", m_sh.group(3)
+        h2, m2_s, ap2 = int(m_sh.group(4)), m_sh.group(5) or "00", m_sh.group(6)
+        # 若只有结束时间带 am/pm（如 "4 - 5:30 pm" 或 "8-9am"），按合理逻辑推断开始时间
+        if not ap1 and ap2:
+            if ap2.lower() == "pm" and h1 <= h2 and h1 < 12:
+                ap1 = "pm"
+            elif ap2.lower() == "am":
+                ap1 = "am"
+        sh = _to_24h(h1, ap1)
+        eh = _to_24h(h2, ap2)
+        if 0 <= sh <= 23 and 0 <= eh <= 23:
+            return f"{sh:02d}:{m1_s}-{eh:02d}:{m2_s}"
     m_single = re.match(r"^([01]?\d|2[0-3])[:\.h]([0-5]\d)(?::[0-5]\d)?\s*(am|pm)?$", compact, re.IGNORECASE)
     if m_single:
         sh = _to_24h(int(m_single.group(1)), m_single.group(3))
@@ -1732,7 +1753,8 @@ def parse_2d_table(
         )
         has_split_se = any(("start" in " ".join(r).lower() and "end" in " ".join(r).lower()) for r in cleaned_rows[:4])
         has_day_rows = sum(1 for r in cleaned_rows[1:] if r and detect_weekday(r[0]) is not None) >= 2
-        if not ((has_wd_hdr and named_slot_rows >= 1) or named_slot_rows >= 2 or has_split_se or (has_day_rows and named_slot_rows >= 1)):
+        has_time_hdr_cols = any(sum(1 for c in r if normalize_time_slot(c)) >= 3 for r in cleaned_rows[:2])
+        if not ((has_wd_hdr and named_slot_rows >= 1) or named_slot_rows >= 2 or has_split_se or (has_day_rows and named_slot_rows >= 1) or (has_day_rows and has_time_hdr_cols)):
             return []
 
     header_idx = 0
@@ -1743,6 +1765,9 @@ def parse_2d_table(
         for kw in ("time", "start", "end", "venue", "day", "date", "room", "session", "agenda", "topic", "main", "breakout", "brk", "chair", "mon", "tue", "wed", "thu", "fri"):
             if kw in joined:
                 score += 1
+        # 转置矩阵表头（单行含 >= 3 个时间段列，如 CT1 / SA3）优先锁定为表头行
+        if sum(1 for c in cleaned_rows[i] if normalize_time_slot(c)) >= 3:
+            score += 10
         if score > best_score:
             best_score = score
             header_idx = i
@@ -1783,6 +1808,80 @@ def parse_2d_table(
     col_type = find_col(("type", "mode", "online", "offline", "类型"))
 
     items: List[Dict[str, Any]] = []
+
+    # ==========================================================================
+    # 模式 D：转置矩阵（行为星期/会场，列为时间段，如 CT1 / SA3 Detailed Agenda）
+    # ==========================================================================
+    header_time_slots = [normalize_time_slot(h) for h in headers]
+    time_col_indices = [ci for ci in range(len(headers)) if header_time_slots[ci]]
+    day_row_count = sum(1 for r in cleaned_rows[data_start_idx:] if r and detect_weekday(r[0]) is not None)
+
+    if len(time_col_indices) >= 3 and day_row_count >= 2:
+        cur_day_raw = forced_day_hint
+        for row in cleaned_rows[data_start_idx:]:
+            non_empty = [c for c in row if c]
+            if not non_empty:
+                continue
+            r0 = row[0].strip() if row else ""
+            # 跳过副表头行（如 SA3 的 "Session 1 | Morning Break | Session 2 | Lunch"）
+            if not r0 and sum(1 for c in row if re.search(r"(?:session|break|lunch)", c, re.IGNORECASE)) >= 2:
+                continue
+            if r0 and detect_weekday(r0) is not None:
+                cur_day_raw = r0
+            day_lbl, sch_date = infer_schedule_date(cur_day_raw, meeting_start_date)
+            # 从第一列提取默认会场（如 "Tuesday\nMain room" / "Tuesday Breakout room"）
+            row_room_default = "Main Room"
+            if re.search(r"breakout", r0, re.IGNORECASE):
+                row_room_default = "Breakout Room"
+            elif re.search(r"offline", r0, re.IGNORECASE):
+                row_room_default = "Offline Room"
+
+            seen_in_row = set()
+            for ci in time_col_indices:
+                if ci >= len(row):
+                    continue
+                val = row[ci].strip()
+                if is_non_session_cell(val):
+                    continue
+                # 排除表头本身就是 Break / Lunch 的列（若单元格为空或纯休息）
+                ts_lbl = header_time_slots[ci]
+                if (ts_lbl, val) in seen_in_row:
+                    continue
+                seen_in_row.add((ts_lbl, val))
+
+                # 若单元格首行声明了会场（如 CT1 的 "Main Room\n..." / "Breakout Room\nServices\n..."），自动提取
+                lines = [ln.strip() for ln in val.splitlines() if ln.strip()]
+                cell_room = row_room_default
+                topic_clean = val
+                if lines and re.match(r"^(?:main\s*room|breakout\s*room(?:\s*[A-Za-z0-9/]+)?)$", lines[0], re.IGNORECASE):
+                    cell_room = normalize_room_label(lines[0])
+                    if len(lines) >= 2 and re.match(r"^(?:services|ims/mc|ims|mc)$", lines[1], re.IGNORECASE):
+                        cell_room = f"{cell_room} ({lines[1]})"
+                        topic_clean = "\n".join(lines[2:]).strip() or val
+                    else:
+                        topic_clean = "\n".join(lines[1:]).strip() or val
+                elif lines and re.match(r"^breakout\s*room", lines[0], re.IGNORECASE):
+                    cell_room = normalize_room_label(lines[0])
+                    topic_clean = "\n".join(lines[1:]).strip() or val
+
+                if is_non_session_cell(topic_clean):
+                    continue
+                ext_ag, ext_ch = extract_agenda_and_chair(topic_clean)
+                s_type = "Offline" if ("offline" in topic_clean.lower() or "offline" in cell_room.lower() or default_session_type == "Offline") else "Online"
+                items.append({
+                    "day_label": day_lbl,
+                    "schedule_date": sch_date,
+                    "day_display": f"{sch_date} {day_lbl}".strip() if sch_date else day_lbl,
+                    "time_slot": ts_lbl,
+                    "room": cell_room,
+                    "session_type": s_type,
+                    "agenda_item": ext_ag,
+                    "topic": topic_clean,
+                    "chair_or_lead": ext_ch,
+                    "status": "Normal",
+                    "notes": "",
+                })
+        return items
 
     # ==========================================================================
     # 模式 B：列为 Mon ~ Fri（或明确日期列）的日程矩阵（RAN1 多轨道 / RAN3 / SA 全会）
@@ -1870,7 +1969,7 @@ def parse_2d_table(
     # ==========================================================================
     # 模式 A：清单列表（显式有 Topic 列且有 Room/Agenda 列，支持 Start+End 分列）
     # ==========================================================================
-    if col_topic != -1 and (col_room != -1 or col_agenda != -1):
+    if col_topic != -1 and (col_room != -1 or col_agenda != -1 or col_chair != -1 or col_time != -1):
         cur_day_raw = forced_day_hint
         cur_time = ""
         for row in cleaned_rows[data_start_idx:]:
@@ -2106,7 +2205,8 @@ def parse_xlsx_bytes(raw_bytes: bytes, start_date: str, default_type: str) -> Li
                 ]
                 grid.append(row_vals)
             s_type = "Offline" if "offline" in sheet_name.lower() else default_type
-            all_items.extend(parse_2d_table(grid, start_date, s_type))
+            day_hint = sheet_name if (detect_weekday(sheet_name) is not None or DATE_ISO_RE.search(sheet_name) or DATE_MDY_RE.search(sheet_name)) else ""
+            all_items.extend(parse_2d_table(grid, start_date, s_type, forced_day_hint=day_hint))
     finally:
         wb.close()
     return all_items
