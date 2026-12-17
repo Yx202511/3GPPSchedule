@@ -84,6 +84,13 @@ TIME_SLOT_RE = re.compile(
 TIME_4D_SLOT_RE = re.compile(
     r"\b([01]\d|2[0-3])([0-5]\d)\s*[-–—~]\s*([01]\d|2[0-3])([0-5]\d)\b"
 )
+# 兼容 CT1/CT3/CT4/CT6/RAN5/SA3 常见的非钟点时段（Q1~Q4 / Morning / Afternoon / Evening / AM / PM / Session 1~6）
+NAMED_SLOT_RE = re.compile(
+    r"^(?:(?:session|slot|block|part)\s*#?\s*[1-8]|q[1-6](?:\s*[-–—~]\s*q[1-6])?|"
+    r"(?:early\s+|late\s+)?(?:morning|afternoon|evening|night)(?:\s*[1-4])?|"
+    r"am\s*[1-4]?|pm\s*[1-4]?|full\s*day|all\s*day)$",
+    re.IGNORECASE,
+)
 AGENDA_RE = re.compile(
     r"(?:(?:AI|Agenda(?:\s*Item)?)\s*[:#]?\s*|\[)(\d+(?:\.\d+){1,4})(?:\])?",
     re.IGNORECASE,
@@ -137,8 +144,26 @@ def nat_sort_key(s: str) -> List[Any]:
 def make_session() -> requests.Session:
     sess = requests.Session()
     sess.headers.update({
-        "User-Agent": "Mozilla/5.0 (compatible; 3GPP-Schedule-AutoSync/1.2; +https://github.com/)"
+        "User-Agent": "Mozilla/5.0 (compatible; 3GPP-Schedule-AutoSync/1.3; +https://github.com/)"
     })
+    try:
+        from requests.adapters import HTTPAdapter
+        from urllib3.util.retry import Retry
+        retry = Retry(
+            total=3,
+            connect=2,
+            read=2,
+            status=3,
+            backoff_factor=1.5,
+            status_forcelist=(429, 500, 502, 503, 504, 520, 521, 522, 523, 524),
+            allowed_methods=frozenset(["GET", "HEAD"]),
+            raise_on_status=False,
+        )
+        adapter = HTTPAdapter(max_retries=retry)
+        sess.mount("https://", adapter)
+        sess.mount("http://", adapter)
+    except Exception:
+        pass
     return sess
 
 
@@ -451,8 +476,10 @@ def _parse_csv_calendar(csv_text: str) -> Dict[str, Dict[str, str]]:
         name_v = _get(col_name)
         grp_v = _get(col_group)
         type_v = _get(col_type).upper()
-        # 跳过纯 Ad-Hoc/Workshop 误覆盖正式例会（如 3GPPSA2#178-AH-e 不应覆盖正式的 3GPPSA2#178）
-        is_ah = (type_v in ("AH", "WS")) or bool(re.search(r"(?:-AH\b|\(AH\)|-LI\b|SWG|Webinar|Workshop)", name_v, re.IGNORECASE))
+        # 严格过滤 Ad-Hoc / Workshop / LI / SWG 专题会，避免污染正式例会会期（如 SA2#178-AH-e 污染 SA2#178）
+        is_ah = (type_v in ("AH", "WS")) or bool(re.search(r"(?:-AH\b|\(AH\)|-LI\b|\bSWG\b|Webinar|Workshop)", name_v, re.IGNORECASE))
+        if is_ah:
+            continue
 
         mt_key = _extract_meeting_key_from_row(name_v, grp_v)
         if not mt_key:
@@ -512,7 +539,9 @@ def _parse_portal_meetings_json(records: List[Dict[str, Any]]) -> Dict[str, Dict
         title_v = str(rec.get("Title") or rec.get("ShortTitle") or "").strip()
         tb_v = str(rec.get("TB") or "").strip()
         type_v = str(rec.get("Type") or "").strip().upper()
-        is_ah = (type_v in ("AH", "WS")) or bool(re.search(r"(?:-AH\b|\(AH\)|-LI\b|SWG|Webinar|Workshop)", title_v, re.IGNORECASE))
+        is_ah = (type_v in ("AH", "WS")) or bool(re.search(r"(?:-AH\b|\(AH\)|-LI\b|\bSWG\b|Webinar|Workshop)", title_v, re.IGNORECASE))
+        if is_ah:
+            continue
 
         mt_key = _extract_meeting_key_from_row(title_v, tb_v)
         if not mt_key:
@@ -589,7 +618,7 @@ def _fetch_portal_meetings_calendar(sess: requests.Session) -> Dict[str, Dict[st
             }
         }
         try:
-            resp = sess.post(PORTAL_GET_MEETINGS_URL, json=payload, headers=headers, timeout=25)
+            resp = sess.post(PORTAL_GET_MEETINGS_URL, json=payload, headers=headers, timeout=(6, 10))
             if resp.status_code != 200:
                 break
             data = resp.json()
@@ -862,6 +891,13 @@ def _infer_meeting_code_from_filename(filename: str, wg_name: str, fallback_code
     if not wg:
         return fallback_code
     stem = Path(filename).stem
+    # 先剥离标准 3GPP TDoc 编号（含占位符如 S2-261nnnn / SP-26xxxx / C1-266006 / S5-264903rev3），避免误当成会议号
+    stem_clean = re.sub(
+        r"(?:^|[^A-Za-z0-9])(?:CT|CP|RP|SP|C[1346]|R[1-5]|S[1-6])-\d{2}[\dxn]{4,5}(?:rev\d+|r\d+)?(?=$|[^A-Za-z0-9])",
+        " ",
+        stem,
+        flags=re.IGNORECASE,
+    )
     aliases = [wg]
     if wg.startswith("RAN") and len(wg) > 3:
         aliases.append(f"R{wg[3:]}")
@@ -870,13 +906,16 @@ def _infer_meeting_code_from_filename(filename: str, wg_name: str, fallback_code
     elif wg.startswith("CT") and len(wg) > 2:
         aliases.append(f"C{wg[2:]}")
     pat_wg = "|".join(re.escape(a) for a in aliases)
+    # 仅允许合法的 3GPP 届次后缀（bis/ter/b/e），绝不吞掉紧贴的 TimePlan / Schedule 等单词
     m = re.search(
-        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{pat_wg})[#_\-\s]?0*(\d{{2,4}}[a-z]*)(?:[^A-Za-z0-9]|$)",
-        stem,
+        rf"(?:^|[^A-Za-z0-9])(?:TSG)?(?:{pat_wg})[#_\-\s]?0*(\d{{2,4}})(?:-?(bis|ter|b|e)(?=$|[^A-Za-z0-9]))?",
+        stem_clean,
         re.IGNORECASE,
     )
     if m:
-        return f"{wg}#{m.group(1)}"
+        num = m.group(1)
+        sfx = (m.group(2) or "").lower()
+        return f"{wg}#{num}{sfx}"
     return fallback_code
 
 
@@ -1601,6 +1640,12 @@ def normalize_time_slot(text: str) -> str:
     if m_single:
         sh = _to_24h(int(m_single.group(1)), m_single.group(3))
         return f"{sh:02d}:{m_single.group(2)}"
+    if NAMED_SLOT_RE.match(compact):
+        return compact
+    # 兼容首行是 Q1/Morning/Session 1 且后面带括号说明的单元格（如 "Q1 (Morning 1)"）
+    first_tok = re.split(r"[\(\n]", compact)[0].strip()
+    if first_tok and NAMED_SLOT_RE.match(first_tok):
+        return first_tok
     return ""
 
 
@@ -1681,9 +1726,13 @@ def parse_2d_table(
     time_hits = TIME_SLOT_RE.findall(compact_all) + TIME_4D_SLOT_RE.findall(compact_all)
     if len(time_hits) < 2:
         has_wd_hdr = any(sum(1 for c in r if detect_weekday(c) is not None) >= 3 for r in cleaned_rows[:3])
-        has_single_t = any(normalize_time_slot(r[0]) for r in cleaned_rows[1:] if r)
+        named_slot_rows = sum(
+            1 for r in cleaned_rows[1:]
+            if r and (normalize_time_slot(r[0]) or (len(r) > 1 and normalize_time_slot(r[1])))
+        )
         has_split_se = any(("start" in " ".join(r).lower() and "end" in " ".join(r).lower()) for r in cleaned_rows[:4])
-        if not ((has_wd_hdr and has_single_t) or has_split_se):
+        has_day_rows = sum(1 for r in cleaned_rows[1:] if r and detect_weekday(r[0]) is not None) >= 2
+        if not ((has_wd_hdr and named_slot_rows >= 1) or named_slot_rows >= 2 or has_split_se or (has_day_rows and named_slot_rows >= 1)):
             return []
 
     header_idx = 0
