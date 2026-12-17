@@ -9,7 +9,7 @@
     "location": "Calgary, Canada",
     "experimental": true
   },
-  "last_synced_at": "2026-12-17 09:59 (UTC+8)",
+  "last_synced_at": "2026-12-17 10:39 (UTC+8)",
   "source_files": [
     "R2_136_Schedule_v12.docx"
   ],
@@ -17,10 +17,10 @@
     "https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_136/Agenda/R2_136_Schedule_v12.docx"
   ],
   "source_sig": "R2_136_Schedule_v12.docx@2026/12/03 22:36",
-  "content_hash": "e92609c95b4294af",
+  "content_hash": "16f883367b89a4f4",
   "diff_stats": {
     "new": 0,
-    "updated": 0,
+    "updated": 1,
     "cancelled": 0
   },
   "items": [
@@ -448,6 +448,21 @@
       "day_label": "Wed",
       "schedule_date": "2026-11-18",
       "day_display": "2026-11-18 Wed",
+      "time_slot": "11:00-12:30",
+      "room": "Brk 1 Room",
+      "session_type": "Offline",
+      "agenda_item": "9.4.1",
+      "topic": "@11-12:30 [9.4.1] Mobility pre-meeting offline (Jedrzej)\n@12:30 CP 6G (System information)?",
+      "chair_or_lead": "ine",
+      "status": "Changed",
+      "notes": "",
+      "change_flag": "UPDATED",
+      "prev_schedule_info": "Prev: 2026-11-18 Wed 11:00-13:00 · Brk 1 Room"
+    },
+    {
+      "day_label": "Wed",
+      "schedule_date": "2026-11-18",
+      "day_display": "2026-11-18 Wed",
       "time_slot": "11:00-13:00",
       "room": "Brk 2 Room",
       "session_type": "Online",
@@ -469,21 +484,6 @@
       "agenda_item": "9.3.1, 9.3.1.4",
       "topic": "[9.3.1] 6GR User Plane \n9.3.1.3.2] UL resource allocation con’t\n[9.3.1.4] Other UP",
       "chair_or_lead": "",
-      "status": "Normal",
-      "notes": "",
-      "change_flag": "",
-      "prev_schedule_info": ""
-    },
-    {
-      "day_label": "Wed",
-      "schedule_date": "2026-11-18",
-      "day_display": "2026-11-18 Wed",
-      "time_slot": "11:00-13:00",
-      "room": "Brk 1 Room",
-      "session_type": "Offline",
-      "agenda_item": "9.4.1",
-      "topic": "@11-12:30 [9.4.1] Mobility pre-meeting offline (Jedrzej)\n@12:30 CP 6G (System information)?",
-      "chair_or_lead": "ine",
       "status": "Normal",
       "notes": "",
       "change_flag": "",
