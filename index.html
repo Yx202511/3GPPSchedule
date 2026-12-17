@@ -80,6 +80,82 @@
     .hdr-dd-item:hover { background: #eff6ff; color: #1d4ed8; }
     .hdr-dd-sep { height: 1px; background: #eef2f6; margin: 2px 0; }
 
+    /* 3-Column Working Group Floating Picker */
+    .wg-picker-wrap { position: relative; display: inline-flex; }
+    .wg-picker-btn {
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-width: 132px; max-width: 190px; text-align: left;
+    }
+    .wg-picker-btn.open { border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25); }
+    .wg-caret { font-size: 11px; color: #94a3b8; transition: transform 0.15s; }
+    .wg-picker-btn.open .wg-caret { transform: rotate(180deg); color: #60a5fa; }
+    .wg-panel {
+      position: absolute; top: calc(100% + 7px); left: 0;
+      width: 550px; max-width: calc(100vw - 24px);
+      background: #fff; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 10px;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.24); padding: 12px;
+      display: none; flex-direction: column; gap: 10px; z-index: 280;
+    }
+    .wg-panel.open { display: flex; }
+    .wg-panel-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 9px; border-bottom: 1px solid #e2e8f0;
+    }
+    .wg-all-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #0f172a; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; font-family: inherit; transition: all 0.12s;
+    }
+    .wg-all-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .wg-all-btn.active { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+    .wg-panel-hint { font-size: 11px; color: #94a3b8; font-weight: 500; }
+    .wg-grid-3 {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    }
+    .wg-col {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .wg-series-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent;
+      background: #eef2f7; color: #0f172a; font-size: 12px; font-weight: 800;
+      cursor: pointer; font-family: inherit; transition: all 0.12s; text-align: left;
+    }
+    .wg-series-btn:hover { background: #dbeafe; color: #1d4ed8; }
+    .wg-series-btn.active { background: #1a73e8; color: #fff; }
+    .wg-pills {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+    }
+    .wg-pill {
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 3px;
+      padding: 4px 7px; border-radius: 6px; border: 1px solid #e2e8f0;
+      background: #fff; color: #1e293b; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; font-family: inherit; transition: all 0.12s; white-space: nowrap;
+    }
+    .wg-pill:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .wg-pill.active { background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 700; }
+    .wg-pill.is-empty { color: #94a3b8; background: #f8fafc; border-color: #eef2f6; }
+    .wg-pill.is-empty:hover { color: #475569; border-color: #cbd5e1; background: #f1f5f9; }
+    .wg-cnt {
+      font-size: 10.5px; font-weight: 700; color: #64748b;
+      background: #f1f5f9; padding: 0 5px; border-radius: 999px; line-height: 1.5;
+    }
+    .wg-pill.active .wg-cnt, .wg-series-btn.active .wg-cnt, .wg-all-btn.active .wg-cnt {
+      background: rgba(255,255,255,0.22); color: #fff;
+    }
+    .wg-pill.is-empty .wg-cnt { background: transparent; color: #cbd5e1; }
+    .wg-extra-row {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+      padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b;
+    }
+    @media (max-width: 640px) {
+      .wg-panel { width: calc(100vw - 24px); }
+      .wg-grid-3 { grid-template-columns: 1fr; }
+    }
+
+
     .container { max-width: 1500px; margin: 14px auto; padding: 0 16px 40px; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
@@ -206,9 +282,13 @@
     <div class="sh-top-bar">
       <div class="sh-title-row">
         <span class="sh-title" id="hdrTitle">📅 3GPP Schedule</span>
-        <select id="wgSelect" class="sh-mt-select" style="max-width:155px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA / CT)">
-          <option value="ALL">🌐 All WGs</option>
-        </select>
+        <div class="wg-picker-wrap" onclick="event.stopPropagation()">
+          <button type="button" id="wgPickerBtn" class="sh-mt-select wg-picker-btn" onclick="toggleWgPanel(event)" title="Filter by 3GPP Working Group (RAN / SA / CT)">
+            <span id="wgPickerLabel">🌐 All WGs</span>
+            <span class="wg-caret">▾</span>
+          </button>
+          <div class="wg-panel" id="wgPanel" onclick="event.stopPropagation()"></div>
+        </div>
         <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
         <span class="sh-pill" id="hdrStatusPill" style="display:none;"></span>
         <span class="sh-pill exp" id="hdrExpPill" style="display:none;">🧪 Experimental</span>
@@ -355,6 +435,7 @@
 
     function toggleHdrMenu(e) {
       if (e) e.stopPropagation();
+      closeWgPanel();
       const m = document.getElementById("hdrMoreMenu");
       if (m) m.classList.toggle("open");
     }
@@ -362,7 +443,29 @@
       const m = document.getElementById("hdrMoreMenu");
       if (m) m.classList.remove("open");
     }
-    document.addEventListener("click", closeHdrMenu);
+    function toggleWgPanel(e) {
+      if (e) e.stopPropagation();
+      closeHdrMenu();
+      const p = document.getElementById("wgPanel");
+      const b = document.getElementById("wgPickerBtn");
+      if (p) {
+        const willOpen = !p.classList.contains("open");
+        p.classList.toggle("open", willOpen);
+        if (b) b.classList.toggle("open", willOpen);
+      }
+    }
+    function closeWgPanel() {
+      const p = document.getElementById("wgPanel");
+      const b = document.getElementById("wgPickerBtn");
+      if (p) p.classList.remove("open");
+      if (b) b.classList.remove("open");
+    }
+    function selectWgFromPanel(val) {
+      closeWgPanel();
+      onWgFilterChange(val);
+    }
+    document.addEventListener("click", () => { closeHdrMenu(); closeWgPanel(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") { closeHdrMenu(); closeWgPanel(); } });
 
     function inferDateFromMeetingStart(dayLbl) {
       const s = String((STATE.meeting && STATE.meeting.start_date) || "").trim();
@@ -1086,47 +1189,72 @@
       return STATE.manifest.filter(m => inferWgName(m) === sw);
     }
 
+    function getSelectedWgButtonLabel(counts, ranTotal, saTotal, ctTotal) {
+      const sw = STATE.selectedWg || "ALL";
+      if (sw === "ALL") return `🌐 All WGs (${STATE.manifest.length})`;
+      if (sw === "SERIES_RAN") return `📡 All RAN (${ranTotal})`;
+      if (sw === "SERIES_SA") return `🏗️ All SA (${saTotal})`;
+      if (sw === "SERIES_CT") return `🔌 All CT (${ctTotal})`;
+      const c = counts[sw] || 0;
+      const lbl = (sw === "RAN" || sw === "SA" || sw === "CT") ? `${sw} Plenary` : sw;
+      return `${lbl} (${c})`;
+    }
+
     function rebuildWgAndMeetingSelectors() {
       const counts = {};
       for (const m of STATE.manifest) {
         const w = inferWgName(m);
         counts[w] = (counts[w] || 0) + 1;
       }
-      const wgSel = document.getElementById("wgSelect");
-      if (wgSel) {
-        const ranTotal = Object.entries(counts).filter(([k]) => k.startsWith("RAN")).reduce((a, b) => a + b[1], 0);
-        const saTotal = Object.entries(counts).filter(([k]) => k.startsWith("SA")).reduce((a, b) => a + b[1], 0);
-        const ctTotal = Object.entries(counts).filter(([k]) => k.startsWith("CT")).reduce((a, b) => a + b[1], 0);
-        const extraWgs = Object.keys(counts).filter(k => !WG_CATALOG_ORDER.includes(k) && k !== "OTHER");
-        const ranList = ["RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6"];
-        const saList = ["SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"];
-        const ctList = ["CT", "CT1", "CT3", "CT4", "CT6"];
+      const ranTotal = Object.entries(counts).filter(([k]) => k.startsWith("RAN")).reduce((a, b) => a + b[1], 0);
+      const saTotal = Object.entries(counts).filter(([k]) => k.startsWith("SA")).reduce((a, b) => a + b[1], 0);
+      const ctTotal = Object.entries(counts).filter(([k]) => k.startsWith("CT")).reduce((a, b) => a + b[1], 0);
+      const extraWgs = Object.keys(counts).filter(k => !WG_CATALOG_ORDER.includes(k) && k !== "OTHER");
+      const sw = STATE.selectedWg || "ALL";
 
-        let optHtml = `<option value="ALL">🌐 All WGs (${STATE.manifest.length})</option>`;
-        optHtml += `<option disabled>── RAN Series ──</option>`;
-        optHtml += `<option value="SERIES_RAN">📡 All RAN (${ranTotal})</option>`;
-        for (const w of ranList) {
-          const lbl = w === "RAN" ? "RAN (Plenary)" : w;
-          optHtml += `<option value="${w}">&nbsp;&nbsp;${lbl} (${counts[w] || 0})</option>`;
-        }
-        optHtml += `<option disabled>── SA Series ──</option>`;
-        optHtml += `<option value="SERIES_SA">🏗️ All SA (${saTotal})</option>`;
-        for (const w of saList) {
-          const lbl = w === "SA" ? "SA (Plenary)" : w;
-          optHtml += `<option value="${w}">&nbsp;&nbsp;${lbl} (${counts[w] || 0})</option>`;
-        }
-        optHtml += `<option disabled>── CT Series ──</option>`;
-        optHtml += `<option value="SERIES_CT">🔌 All CT (${ctTotal})</option>`;
-        for (const w of ctList) {
-          const lbl = w === "CT" ? "CT (Plenary)" : w;
-          optHtml += `<option value="${w}">&nbsp;&nbsp;${lbl} (${counts[w] || 0})</option>`;
-        }
+      const lblEl = document.getElementById("wgPickerLabel");
+      if (lblEl) lblEl.textContent = getSelectedWgButtonLabel(counts, ranTotal, saTotal, ctTotal);
+
+      const panel = document.getElementById("wgPanel");
+      if (panel) {
+        const renderCol = (seriesVal, seriesIcon, seriesTitle, total, list) => {
+          const pillsHtml = list.map(w => {
+            const cnt = counts[w] || 0;
+            const shortName = (w === "RAN" || w === "SA" || w === "CT") ? "Plenary" : w;
+            const cls = ["wg-pill", sw === w ? "active" : "", cnt === 0 ? "is-empty" : ""].filter(Boolean).join(" ");
+            return `<button type="button" class="${cls}" onclick="selectWgFromPanel('${w}')"><span>${shortName}</span><span class="wg-cnt">${cnt}</span></button>`;
+          }).join("");
+          return `
+            <div class="wg-col">
+              <button type="button" class="wg-series-btn ${sw === seriesVal ? "active" : ""}" onclick="selectWgFromPanel('${seriesVal}')">
+                <span>${seriesIcon} ${seriesTitle}</span>
+                <span class="wg-cnt">${total}</span>
+              </button>
+              <div class="wg-pills">${pillsHtml}</div>
+            </div>
+          `;
+        };
+
+        let html = `
+          <div class="wg-panel-top">
+            <button type="button" class="wg-all-btn ${sw === "ALL" ? "active" : ""}" onclick="selectWgFromPanel('ALL')">
+              <span>🌐 All WGs</span>
+              <span class="wg-cnt">${STATE.manifest.length}</span>
+            </button>
+            <span class="wg-panel-hint">Click a series or WG to filter</span>
+          </div>
+          <div class="wg-grid-3">
+            ${renderCol("SERIES_RAN", "📡", "RAN", ranTotal, ["RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6"])}
+            ${renderCol("SERIES_SA", "🏗️", "SA", saTotal, ["SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"])}
+            ${renderCol("SERIES_CT", "🔌", "CT", ctTotal, ["CT", "CT1", "CT3", "CT4", "CT6"])}
+          </div>
+        `;
         if (extraWgs.length) {
-          optHtml += `<option disabled>── Other ──</option>`;
-          for (const w of extraWgs) optHtml += `<option value="${esc(w)}">&nbsp;&nbsp;${esc(w)} (${counts[w]})</option>`;
+          html += `<div class="wg-extra-row"><span>Other:</span>` + extraWgs.map(w =>
+            `<button type="button" class="wg-pill ${sw === w ? "active" : ""}" onclick="selectWgFromPanel('${esc(w)}')"><span>${esc(w)}</span><span class="wg-cnt">${counts[w]}</span></button>`
+          ).join("") + `</div>`;
         }
-        wgSel.innerHTML = optHtml;
-        wgSel.value = STATE.selectedWg || "ALL";
+        panel.innerHTML = html;
       }
 
       const filtered = getManifestBySelectedWg();
