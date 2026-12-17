@@ -356,7 +356,8 @@
     </div>
 
     <div class="footer-note">
-      Public 3GPP meeting schedule synced via GitHub Actions &amp; 3GPP Hub · Your ⭐ stars and personal notes are stored locally in your own browser only.
+      <div>🧪 <b>Beta Version:</b> Schedules are auto-synced from 3GPP FTP and may contain parsing inaccuracies. If you spot any issues or missing sessions, please contact <a href="mailto:your.email@example.com" style="color:#64748b;font-weight:600;">your.email@example.com</a>.</div>
+      <div style="margin-top:4px;">Your ⭐ stars and personal notes are stored locally in your own browser only · Press <code>/</code> or <code>Ctrl+F</code> to search.</div>
     </div>
   </main>
 
@@ -678,8 +679,7 @@
     }
 
     function getMeetingPhaseStatus(mObj, entryObj, itemsArr = null) {
-      const now = new Date();
-      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const todayYmd = getTodayYmd();
       let startStr = String((mObj && mObj.start_date) || (entryObj && entryObj.start_date) || "").trim();
       let endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
       if (!startStr && Array.isArray(itemsArr) && itemsArr.length) {
@@ -854,6 +854,7 @@
       const todayBtn = document.getElementById("btnToday");
       if (todayBtn) {
         todayBtn.style.display = todayOptVal ? "inline-flex" : "none";
+        todayBtn.title = `Filter to today's sessions (${getTodayYmd()}, browser local time)`;
         todayBtn.classList.toggle("today-on", Boolean(todayOptVal && document.getElementById("fDay").value === todayOptVal));
       }
 
