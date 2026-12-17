@@ -13,23 +13,26 @@
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg); color: var(--text); }
 
     header.share-header {
-      background: #0f172a; color: #fff; padding: 11px 20px;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 18px;
+      background: #0f172a; color: #fff; padding: 10px 18px 8px;
+      display: flex; flex-direction: column; gap: 7px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
     }
-    .sh-brand { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-    .sh-title-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-    .sh-title { font-size: 16.5px; font-weight: 800; letter-spacing: 0.2px; }
-    .sh-mt-select {
-      background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(148,163,184,0.4);
-      border-radius: 6px; padding: 4px 10px; font-size: 13px; font-weight: 700;
-      font-family: inherit; cursor: pointer; max-width: 280px;
+    .sh-top-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px;
     }
-    .sh-mt-select option { background: #0f172a; color: #fff; }
-    .sh-mt-select optgroup { background: #1e293b; color: #94a3b8; font-weight: 700; font-style: normal; }
+    .sh-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .sh-title { font-size: 15.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
+    .sh-mt-select {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 6px; padding: 4px 9px; font-size: 12.5px; font-weight: 600;
+      font-family: inherit; cursor: pointer; max-width: 240px; height: 30px;
+    }
+    .sh-mt-select:hover { border-color: #60a5fa; }
+    .sh-mt-select option { background: #0f172a; color: #f8fafc; }
+    .sh-mt-select option:disabled { background: #1e293b; color: #94a3b8; font-weight: 700; }
     .sh-pill {
-      display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
-      border-radius: 999px; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+      border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
       background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);
     }
     .sh-pill.exp {
@@ -42,20 +45,24 @@
       background: rgba(59, 130, 246, 0.24); color: #bfdbfe; border-color: rgba(96, 165, 250, 0.55);
     }
     .sh-pill.ended {
-      background: rgba(148, 163, 184, 0.22); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.45);
+      background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.4);
     }
-    .sh-meta { font-size: 12px; color: #cbd5e1; display: flex; gap: 8px 14px; flex-wrap: wrap; }
+    .sh-meta {
+      font-size: 11.5px; color: #94a3b8; display: flex; gap: 4px 12px; flex-wrap: wrap;
+      padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .sh-meta b { color: #e2e8f0; font-weight: 600; }
     .sh-meta a { color: #7dd3fc; text-decoration: none; }
     .sh-meta a:hover { text-decoration: underline; }
-    .sh-head-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sh-head-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .hdr-btn {
-      background: rgba(255,255,255,0.09); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 6px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 5px; font-family: inherit; transition: all 0.14s;
+      background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 6px; padding: 0 9px; height: 28px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; font-family: inherit; transition: all 0.14s;
       white-space: nowrap;
     }
-    .hdr-btn:hover { background: rgba(56, 189, 248, 0.24); color: #fff; }
-    .hdr-btn.active { background: #16a34a; border-color: #22c55e; color: #fff; }
+    .hdr-btn:hover { background: rgba(56, 189, 248, 0.22); color: #fff; border-color: rgba(56, 189, 248, 0.45); }
+    .hdr-btn.active { background: #15803d; border-color: #22c55e; color: #fff; }
     .hdr-dd-wrap { position: relative; display: inline-flex; }
     .hdr-dd-menu {
       position: absolute; top: calc(100% + 6px); right: 0; min-width: 245px;
@@ -196,54 +203,47 @@
 </head>
 <body>
   <header class="share-header">
-    <div class="sh-brand">
+    <div class="sh-top-bar">
       <div class="sh-title-row">
-        <span class="sh-title" id="hdrTitle">📅 3GPP Meeting Schedule</span>
-        <select id="wgSelect" class="sh-mt-select" style="max-width:165px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA / CT)">
+        <span class="sh-title" id="hdrTitle">📅 3GPP Schedule</span>
+        <select id="wgSelect" class="sh-mt-select" style="max-width:155px;" onchange="onWgFilterChange(this.value)" title="Filter by 3GPP Working Group (RAN / SA / CT)">
           <option value="ALL">🌐 All WGs</option>
         </select>
         <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
-        <span class="sh-pill" id="hdrModePill">☁️ Auto-Synced</span>
         <span class="sh-pill" id="hdrStatusPill" style="display:none;"></span>
         <span class="sh-pill exp" id="hdrExpPill" style="display:none;">🧪 Experimental</span>
       </div>
-      <div class="sh-meta" id="hdrMeta">Loading meeting schedule manifest...</div>
-    </div>
-    <div class="sh-head-right">
-      <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link to this meeting schedule">🔗 Copy Link</button>
-      <button type="button" class="hdr-btn active" id="btnAutoRefresh" onclick="toggleAutoRefresh()" title="Toggle smart auto-refresh (2m in-meeting / 30m idle)">📡 Auto: 30m</button>
-      <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)" title="Fetch latest schedule now">🔄 Refresh</button>
-      <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or filtered sessions) to .ics">📅 Export .ics</button>
-      <div class="hdr-dd-wrap" onclick="event.stopPropagation()">
-        <button type="button" class="hdr-btn" onclick="toggleHdrMenu(event)" title="Refresh cadence & personal notes backup">⚙️ More ▾</button>
-        <div class="hdr-dd-menu" id="hdrMoreMenu" onclick="event.stopPropagation()">
-          <div style="font-size:11px;font-weight:700;color:#64748b;padding:2px 4px;">📡 Auto-Refresh Cadence</div>
-          <select id="selRefreshCadence" class="ctrl" style="width:100%;max-width:none;height:28px;font-size:12px;" onchange="onRefreshCadenceChange(this.value)">
-            <option value="smart" selected>Smart (2m Live / 30m Idle)</option>
-            <option value="120000">Every 2 min (In-Meeting)</option>
-            <option value="900000">Every 15 min</option>
-            <option value="3600000">Every 60 min (Idle)</option>
-          </select>
-          <div class="hdr-dd-sep"></div>
-          <div style="font-size:11px;font-weight:700;color:#64748b;padding:2px 4px;">🔒 Local Stars &amp; Notes (Browser-Only)</div>
-          <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); exportMyPrefsJson();"><span>💾 Backup My Notes (.json)</span></button>
-          <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); triggerImportMyPrefs();"><span>📂 Restore Notes from Backup</span></button>
-          <input type="file" id="impPrefsFile" accept=".json" style="display:none;" onchange="importMyPrefsJson(this)" />
+      <div class="sh-head-right">
+        <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link to this meeting schedule">🔗 Link</button>
+        <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)" title="Fetch latest schedule now">🔄 Refresh</button>
+        <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or filtered sessions) to .ics">📅 .ics</button>
+        <div class="hdr-dd-wrap" onclick="event.stopPropagation()">
+          <button type="button" class="hdr-btn" onclick="toggleHdrMenu(event)" title="Auto-refresh cadence & personal notes backup">⚙️ More ▾</button>
+          <div class="hdr-dd-menu" id="hdrMoreMenu" onclick="event.stopPropagation()">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
+              <span style="font-size:11px;font-weight:700;color:#64748b;">📡 Auto-Refresh</span>
+              <button type="button" class="pill-btn" id="btnAutoRefresh" style="height:22px;padding:0 8px;font-size:11px;" onclick="toggleAutoRefresh()">Auto: 30m</button>
+            </div>
+            <select id="selRefreshCadence" class="ctrl" style="width:100%;max-width:none;height:28px;font-size:12px;" onchange="onRefreshCadenceChange(this.value)">
+              <option value="smart" selected>Smart (2m Live / 30m Idle)</option>
+              <option value="120000">Every 2 min (In-Meeting)</option>
+              <option value="900000">Every 15 min</option>
+              <option value="3600000">Every 60 min (Idle)</option>
+            </select>
+            <div class="hdr-dd-sep"></div>
+            <div style="font-size:11px;font-weight:700;color:#64748b;padding:2px 4px;">🔒 Local Stars &amp; Notes (Browser-Only)</div>
+            <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); exportMyPrefsJson();"><span>💾 Backup My Notes (.json)</span></button>
+            <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); triggerImportMyPrefs();"><span>📂 Restore Notes from Backup</span></button>
+            <input type="file" id="impPrefsFile" accept=".json" style="display:none;" onchange="importMyPrefsJson(this)" />
+          </div>
         </div>
       </div>
     </div>
+    <div class="sh-meta" id="hdrMeta">Loading meeting schedule manifest...</div>
   </header>
 
   <main class="container">
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:11.5px;color:#0f766e;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:6px;padding:4px 10px;margin-bottom:8px;">
-        <span>🔒 <b>Private to You:</b> Your ★ stars &amp; notes stay strictly in your own browser (invisible to others).</span>
-        <span style="display:inline-flex;gap:8px;align-items:center;">
-          <a href="javascript:void(0)" onclick="exportMyPrefsJson()" style="color:#0f766e;font-weight:700;text-decoration:none;">💾 Backup (.json)</a>
-          <span style="color:#99f6e4;">·</span>
-          <a href="javascript:void(0)" onclick="triggerImportMyPrefs()" style="color:#0f766e;font-weight:700;text-decoration:none;">📂 Restore</a>
-        </span>
-      </div>
       <div class="toolbar">
         <div class="tb-left">
           <div class="seg-pills">
@@ -602,7 +602,7 @@
       const code = m.meeting_code || STATE.currentMeetingId || "3GPP Schedule";
       const isExp = Boolean(STATE.experimental);
       document.title = `${isExp ? "[Experimental] " : ""}${code} — 3GPP Meeting Schedule`;
-      document.getElementById("hdrTitle").textContent = "📅 3GPP Meeting Schedule";
+      document.getElementById("hdrTitle").textContent = "📅 3GPP Schedule";
 
       const stInfo = getMeetingPhaseStatus(m, m, STATE.items);
       const stPill = document.getElementById("hdrStatusPill");
@@ -729,13 +729,7 @@
 
       const banners = [];
       const curPhase = getMeetingPhaseStatus(STATE.meeting, STATE.meeting, STATE.items);
-      if (curPhase.key === "ended") {
-        banners.push(
-          `<div class="banner" style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #64748b;color:#334155;">` +
-            `<span>⚪ <b>Concluded Meeting:</b> This meeting has ended and is archived here for reference.</span>` +
-          `</div>`
-        );
-      } else if (STATE.experimental) {
+      if (curPhase.key !== "ended" && STATE.experimental) {
         banners.push(
           `<div class="banner experimental">` +
             `<span>🧪 <b>Experimental Schedule:</b> This schedule is marked as experimental for reference only.</span>` +
@@ -1109,31 +1103,27 @@
         const ctList = ["CT", "CT1", "CT3", "CT4", "CT6"];
 
         let optHtml = `<option value="ALL">🌐 All WGs (${STATE.manifest.length})</option>`;
-        optHtml += `<optgroup label="RAN Series (Radio Access)">`;
+        optHtml += `<option disabled>── RAN Series ──</option>`;
         optHtml += `<option value="SERIES_RAN">📡 All RAN (${ranTotal})</option>`;
         for (const w of ranList) {
           const lbl = w === "RAN" ? "RAN (Plenary)" : w;
-          optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
+          optHtml += `<option value="${w}">&nbsp;&nbsp;${lbl} (${counts[w] || 0})</option>`;
         }
-        optHtml += `</optgroup>`;
-        optHtml += `<optgroup label="SA Series (System &amp; Architecture)">`;
+        optHtml += `<option disabled>── SA Series ──</option>`;
         optHtml += `<option value="SERIES_SA">🏗️ All SA (${saTotal})</option>`;
         for (const w of saList) {
           const lbl = w === "SA" ? "SA (Plenary)" : w;
-          optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
+          optHtml += `<option value="${w}">&nbsp;&nbsp;${lbl} (${counts[w] || 0})</option>`;
         }
-        optHtml += `</optgroup>`;
-        optHtml += `<optgroup label="CT Series (Core Network &amp; Terminals)">`;
+        optHtml += `<option disabled>── CT Series ──</option>`;
         optHtml += `<option value="SERIES_CT">🔌 All CT (${ctTotal})</option>`;
         for (const w of ctList) {
           const lbl = w === "CT" ? "CT (Plenary)" : w;
-          optHtml += `<option value="${w}">${lbl} (${counts[w] || 0})</option>`;
+          optHtml += `<option value="${w}">&nbsp;&nbsp;${lbl} (${counts[w] || 0})</option>`;
         }
-        optHtml += `</optgroup>`;
         if (extraWgs.length) {
-          optHtml += `<optgroup label="Other Groups">`;
-          for (const w of extraWgs) optHtml += `<option value="${esc(w)}">${esc(w)} (${counts[w]})</option>`;
-          optHtml += `</optgroup>`;
+          optHtml += `<option disabled>── Other ──</option>`;
+          for (const w of extraWgs) optHtml += `<option value="${esc(w)}">&nbsp;&nbsp;${esc(w)} (${counts[w]})</option>`;
         }
         wgSel.innerHTML = optHtml;
         wgSel.value = STATE.selectedWg || "ALL";
