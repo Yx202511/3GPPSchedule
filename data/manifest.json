@@ -1,6 +1,22 @@
 {
-  "updated_at": "2026-12-17 16:08 (UTC+8)",
+  "updated_at": "2026-12-18 01:45 (UTC+8)",
   "meetings": [
+    {
+      "id": "RAN3_135",
+      "meeting_code": "RAN3#135",
+      "wg_name": "RAN3",
+      "start_date": "2027-01-25",
+      "end_date": "2027-01-29",
+      "location": "Kobe, JP",
+      "file": "data/RAN3_135.json",
+      "source_files": [
+        "RAN3_135_agenda_20261217.docx"
+      ],
+      "item_count": 32,
+      "last_synced_at": "2026-12-18 01:43 (UTC+8)",
+      "managed_by": "github_actions",
+      "experimental": false
+    },
     {
       "id": "SA_114",
       "meeting_code": "SA#114",
@@ -61,7 +77,7 @@
         "S6-265004_Agenda_at_end-of-meeting_v46.docx"
       ],
       "item_count": 61,
-      "last_synced_at": "2026-12-17 16:07 (UTC+8)",
+      "last_synced_at": "2026-12-18 01:44 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
@@ -109,7 +125,7 @@
         "draft_S3-264612-v6-DetailedAgenda.docx"
       ],
       "item_count": 24,
-      "last_synced_at": "2026-12-17 16:06 (UTC+8)",
+      "last_synced_at": "2026-12-18 01:44 (UTC+8)",
       "managed_by": "github_actions",
       "experimental": true
     },
