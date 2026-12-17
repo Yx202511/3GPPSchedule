@@ -1765,9 +1765,11 @@ def parse_2d_table(
         for kw in ("time", "start", "end", "venue", "day", "date", "room", "session", "agenda", "topic", "main", "breakout", "brk", "chair", "mon", "tue", "wed", "thu", "fri"):
             if kw in joined:
                 score += 1
-        # 转置矩阵表头（单行含 >= 3 个时间段列，如 CT1 / SA3）优先锁定为表头行
-        if sum(1 for c in cleaned_rows[i] if normalize_time_slot(c)) >= 3:
-            score += 10
+        # 转置矩阵表头（仅限前 2 行，且第 1 列不是时间/星期，第 2 列起含 >= 3 个时间段列，如 CT1 / SA3）
+        r0_c = cleaned_rows[i][0] if cleaned_rows[i] else ""
+        if i <= 1 and not normalize_time_slot(r0_c) and detect_weekday(r0_c) is None:
+            if sum(1 for c in cleaned_rows[i][1:] if normalize_time_slot(c)) >= 3:
+                score += 10
         if score > best_score:
             best_score = score
             header_idx = i
@@ -2459,9 +2461,9 @@ def compute_diff_merge(
             continue
         if is_non_session_cell(oi.get("topic", "")):
             continue
-        if str(oi.get("room") or "").strip().lower() in NON_ROOM_HEADERS:
+        if str(oi.get("room") or "").strip().lower() in (NON_ROOM_HEADERS | {"moderator", "topic"}):
             continue
-        if not (str(oi.get("day_display") or "").strip() or str(oi.get("schedule_date") or "").strip()) and not str(oi.get("time_slot") or "").strip():
+        if not (str(oi.get("day_display") or "").strip() or str(oi.get("schedule_date") or "").strip()):
             continue
         valid_old.append(oi)
 
@@ -2649,7 +2651,7 @@ def sync_discovered_meeting(
         print(f"  [WARN] {mt_id}: 文件下载成功但解析出 0 条有效日程，跳过写入")
         return None
 
-    merged_items, diff_stats = compute_diff_merge(old_payload.get("items", []), parsed_all)
+    merged_items, diff_stats = compute_diff_merge([] if force else old_payload.get("items", []), parsed_all)
     new_hash = content_signature(merged_items)
     old_hash = old_payload.get("content_hash", "")
     ts_now = now_bj_str()
