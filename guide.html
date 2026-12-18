@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3GPP 极简科普与使用手册</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f4f6f9; color: #1e293b; line-height: 1.7; }
+    header { background: #0f172a; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header a { color: #cbd5e1; text-decoration: none; margin-left: 14px; font-size: 13px; font-weight: 600; }
+    header a:hover { color: #fff; }
+    main { max-width: 900px; margin: 22px auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 26px 28px; }
+    h1 { margin-top: 0; } h2 { border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-top: 26px; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>📖 3GPP 科普与使用手册</strong>
+    <nav><a href="index.html">🏠 首页总览</a><a href="schedule.html">📅 会议日程</a></nav>
+  </header>
+  <main>
+    <h1>3 分钟看懂 3GPP 与本站使用指南</h1>
+    <h2 id="wg">1. 什么是 TSG RAN / SA / CT？</h2>
+    <p>3GPP 是制定全球 4G/5G/6G 移动通信标准的国际组织，主要分为三大技术规范组（TSG）：</p>
+    <ul>
+      <li><strong>RAN（无线接入网）：</strong> 负责手机和基站之间的无线空口协议、射频与测试（RAN1~RAN5）。</li>
+      <li><strong>SA（业务与系统架构）：</strong> 负责业务需求、核心网架构、安全与网管（SA1~SA6）。</li>
+      <li><strong>CT（核心网与终端）：</strong> 负责核心网与终端之间的信令协议与互通（CT1/3/4/6）。</li>
+    </ul>
+    <h2 id="release">2. Release（版本）代表什么？</h2>
+    <p>3GPP 按 Release 推进标准：<strong>Rel-18 / Rel-19</strong> 属于 5G-Advanced（5G-A），<strong>Rel-20</strong> 启动 6G 相关需求与无线技术研究。</p>
+    <h2 id="tdoc">3. 怎么看懂 TDoc 编号？</h2>
+    <p>例如 <code>R2-2601234</code>：前两位 <code>R2</code> 表示 RAN2 工作组（<code>S</code>=SA，<code>C</code>=CT），<code>26</code> 表示 2026 年，后面的数字是该会议的提案流水号。</p>
+    <h2>4. 本站怎么用？</h2>
+    <ul>
+      <li>在<strong>首页总览</strong>可按关键词搜索会议、新闻和科普词条，并支持切换「科普视角 / 专业视角」。</li>
+      <li>在<strong>会议日程</strong>（<code>schedule.html</code>）可查看 RAN / SA / CT 各工作组的最新日程，支持标星、个人备注（仅存你自己的浏览器本地）和导出 <code>.ics</code> 日历。</li>
+    </ul>
+  </main>
+</body>
+</html>

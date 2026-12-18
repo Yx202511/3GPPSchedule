@@ -1,1379 +1,199 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3GPP Meeting Schedule</title>
+  <title>3GPP Intelligence Portal — 会议日程、进展汇总与开放科普</title>
   <style>
     :root {
       --bg: #f4f6f9; --card: #ffffff; --primary: #1a73e8; --border: #e2e8f0;
-      --text: #1e293b; --muted: #64748b; --green: #15803d; --amber: #b45309; --red: #b91c1c;
+      --text: #1e293b; --muted: #64748b; --navy: #0f172a;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg); color: var(--text); }
-
-    header.share-header {
-      background: #0f172a; color: #fff; padding: 10px 18px 8px;
-      display: flex; flex-direction: column; gap: 7px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
+    header.nav {
+      background: var(--navy); color: #fff; padding: 0 20px; height: 54px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(15,23,42,.2);
     }
-    .sh-top-bar {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+    .brand { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-links a {
+      color: #cbd5e1; text-decoration: none; font-size: 13px; font-weight: 600;
+      padding: 6px 11px; border-radius: 7px; transition: all .15s;
     }
-    .sh-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-    .sh-title { font-size: 15.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }
-    .sh-mt-select {
-      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
-      border-radius: 6px; padding: 4px 9px; font-size: 12.5px; font-weight: 600;
-      font-family: inherit; cursor: pointer; max-width: 240px; height: 30px;
+    .nav-links a:hover, .nav-links a.active { background: rgba(56,189,248,.18); color: #fff; }
+    .mode-switch {
+      display: inline-flex; background: #1e293b; border: 1px solid #334155; border-radius: 999px; padding: 2px;
     }
-    .sh-mt-select:hover { border-color: #60a5fa; }
-    .sh-mt-select option { background: #0f172a; color: #f8fafc; }
-    .sh-mt-select option:disabled { background: #1e293b; color: #94a3b8; font-weight: 700; }
-    .sh-pill {
-      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
-      border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
-      background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);
+    .mode-switch button {
+      border: none; background: transparent; color: #94a3b8; font-size: 11.5px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; cursor: pointer;
     }
-    .sh-pill.exp {
-      background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: rgba(251, 191, 36, 0.55);
+    .mode-switch button.active { background: #1a73e8; color: #fff; }
+    .container { max-width: 1180px; margin: 18px auto; padding: 0 16px 48px; }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff; border-radius: 14px; padding: 28px 26px; margin-bottom: 18px;
     }
-    .sh-pill.live {
-      background: rgba(34, 197, 94, 0.22); color: #86efac; border-color: rgba(74, 222, 128, 0.55);
+    .hero h1 { margin: 0 0 8px; font-size: 24px; }
+    .hero p { margin: 0 0 16px; color: #cbd5e1; font-size: 14px; line-height: 1.6; max-width: 780px; }
+    .search-bar { display: flex; gap: 8px; max-width: 680px; }
+    .search-bar input {
+      flex: 1; height: 42px; border-radius: 9px; border: none; padding: 0 14px;
+      font-size: 14px; outline: none; box-shadow: 0 4px 14px rgba(0,0,0,.18);
     }
-    .sh-pill.upcoming {
-      background: rgba(59, 130, 246, 0.24); color: #bfdbfe; border-color: rgba(96, 165, 250, 0.55);
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
     }
-    .sh-pill.ended {
-      background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.4);
-    }
-    .sh-meta {
-      font-size: 11.5px; color: #94a3b8; display: flex; gap: 4px 12px; flex-wrap: wrap;
-      padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.16);
-    }
-    .sh-meta b { color: #e2e8f0; font-weight: 600; }
-    .sh-meta a { color: #7dd3fc; text-decoration: none; }
-    .sh-meta a:hover { text-decoration: underline; }
-    .sh-head-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .hdr-btn {
-      background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 6px; padding: 0 9px; height: 28px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 4px; font-family: inherit; transition: all 0.14s;
-      white-space: nowrap;
-    }
-    .hdr-btn:hover { background: rgba(56, 189, 248, 0.22); color: #fff; border-color: rgba(56, 189, 248, 0.45); }
-    .hdr-btn.active { background: #15803d; border-color: #22c55e; color: #fff; }
-    .hdr-dd-wrap { position: relative; display: inline-flex; }
-    .hdr-dd-menu {
-      position: absolute; top: calc(100% + 6px); right: 0; min-width: 245px;
-      background: #fff; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 9px;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22); padding: 8px 10px;
-      display: none; flex-direction: column; gap: 6px; z-index: 260; font-size: 12px;
-    }
-    .hdr-dd-menu.open { display: flex; }
-    .hdr-dd-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      width: 100%; text-align: left; background: transparent; color: #1e293b;
-      border: none; border-radius: 6px; padding: 6px 8px; font-size: 12px;
-      font-weight: 600; cursor: pointer; font-family: inherit;
-    }
-    .hdr-dd-item:hover { background: #eff6ff; color: #1d4ed8; }
-    .hdr-dd-sep { height: 1px; background: #eef2f6; margin: 2px 0; }
-
-    /* 3-Column Working Group Floating Picker */
-    .wg-picker-wrap { position: relative; display: inline-flex; }
-    .wg-picker-btn {
-      display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
-      min-width: 132px; max-width: 190px; text-align: left;
-    }
-    .wg-picker-btn.open { border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25); }
-    .wg-caret { font-size: 11px; color: #94a3b8; transition: transform 0.15s; }
-    .wg-picker-btn.open .wg-caret { transform: rotate(180deg); color: #60a5fa; }
-    .wg-panel {
-      position: absolute; top: calc(100% + 7px); left: 0;
-      width: 550px; max-width: calc(100vw - 24px);
-      background: #fff; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 10px;
-      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.24); padding: 12px;
-      display: none; flex-direction: column; gap: 10px; z-index: 280;
-    }
-    .wg-panel.open { display: flex; }
-    .wg-panel-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding-bottom: 9px; border-bottom: 1px solid #e2e8f0;
-    }
-    .wg-all-btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 12px; border-radius: 7px; border: 1px solid #cbd5e1;
-      background: #f8fafc; color: #0f172a; font-size: 12.5px; font-weight: 700;
-      cursor: pointer; font-family: inherit; transition: all 0.12s;
-    }
-    .wg-all-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
-    .wg-all-btn.active { background: #1a73e8; border-color: #1a73e8; color: #fff; }
-    .wg-panel-hint { font-size: 11px; color: #94a3b8; font-weight: 500; }
-    .wg-grid-3 {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
-    }
-    .wg-col {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
-      padding: 8px; display: flex; flex-direction: column; gap: 6px;
-    }
-    .wg-series-btn {
-      display: flex; align-items: center; justify-content: space-between; gap: 4px;
-      width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent;
-      background: #eef2f7; color: #0f172a; font-size: 12px; font-weight: 800;
-      cursor: pointer; font-family: inherit; transition: all 0.12s; text-align: left;
-    }
-    .wg-series-btn:hover { background: #dbeafe; color: #1d4ed8; }
-    .wg-series-btn.active { background: #1a73e8; color: #fff; }
-    .wg-pills {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
-    }
-    .wg-pill {
-      display: inline-flex; align-items: center; justify-content: space-between; gap: 3px;
-      padding: 4px 7px; border-radius: 6px; border: 1px solid #e2e8f0;
-      background: #fff; color: #1e293b; font-size: 11.5px; font-weight: 600;
-      cursor: pointer; font-family: inherit; transition: all 0.12s; white-space: nowrap;
-    }
-    .wg-pill:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
-    .wg-pill.active { background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 700; }
-    .wg-pill.is-empty { color: #94a3b8; background: #f8fafc; border-color: #eef2f6; }
-    .wg-pill.is-empty:hover { color: #475569; border-color: #cbd5e1; background: #f1f5f9; }
-    .wg-cnt {
-      font-size: 10.5px; font-weight: 700; color: #64748b;
-      background: #f1f5f9; padding: 0 5px; border-radius: 999px; line-height: 1.5;
-    }
-    .wg-pill.active .wg-cnt, .wg-series-btn.active .wg-cnt, .wg-all-btn.active .wg-cnt {
-      background: rgba(255,255,255,0.22); color: #fff;
-    }
-    .wg-pill.is-empty .wg-cnt { background: transparent; color: #cbd5e1; }
-    .wg-extra-row {
-      display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
-      padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b;
-    }
-    @media (max-width: 640px) {
-      .wg-panel { width: calc(100vw - 24px); }
-      .wg-grid-3 { grid-template-columns: 1fr; }
-    }
-
-
-    .container { max-width: 1500px; margin: 14px auto; padding: 0 16px 40px; }
+    .stat-card .num { font-size: 24px; font-weight: 800; color: var(--primary); }
+    .stat-card .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sec-title { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 10px; }
+    .sec-title h2 { margin: 0; font-size: 17px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05); padding: 12px 14px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 6px;
     }
-
-    .toolbar {
-      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-      gap: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid var(--border);
-      border-radius: 8px; margin-bottom: 10px; font-size: 12.5px;
+    .card h3 { margin: 0; font-size: 14.5px; line-height: 1.45; }
+    .card h3 a { color: var(--navy); text-decoration: none; }
+    .card h3 a:hover { color: var(--primary); }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px;
+      border-radius: 999px; background: #eff6ff; color: #1d4ed8; margin-right: 4px;
     }
-    .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .tb-left { flex: 1; min-width: 240px; }
-
-    .seg-pills { display: inline-flex; gap: 2px; background: #e2e8f0; padding: 2px; border-radius: 7px; }
-    .seg-pill {
-      padding: 4px 10px; border-radius: 5px; border: none; background: transparent;
-      font-size: 12px; font-weight: 700; color: #475569; cursor: pointer; font-family: inherit;
-    }
-    .seg-pill.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1); }
-
-    .ctrl {
-      height: 30px; padding: 3px 8px; font-size: 12.5px; background: #fff;
-      border: 1px solid #cbd5e1; border-radius: 6px; color: var(--text); font-family: inherit;
-      max-width: 220px; overflow: hidden; text-overflow: ellipsis;
-    }
-    .ctrl:focus { outline: none; border-color: #60a5fa; }
-    .pill-btn {
-      height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #cbd5e1;
-      background: #fff; color: #334155; font-size: 12px; font-weight: 700; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 4px; font-family: inherit; white-space: nowrap;
-    }
-    .pill-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
-    .pill-btn.star-on { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
-    .pill-btn.chg-on { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
-
-    .banner {
-      border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.5;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-    }
-    .banner.conflict { background: #fef2f2; border: 1px solid #fca5a5; border-left: 4px solid #dc2626; color: #991b1b; }
-    .banner.change { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; color: #92400e; }
-    .banner.experimental { background: #fffbeb; border: 1px solid #f59e0b; border-left: 4px solid #d97706; color: #92400e; }
-
-    .badge { display: inline-block; padding: 1.5px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: normal; word-break: break-word; line-height: 1.35; }
-    .b-blue { background: #dbeafe; color: #1d4ed8; }
-    .b-green { background: #dcfce7; color: #15803d; }
-    .b-amber { background: #fef3c7; color: #92400e; }
-    .b-red { background: #fee2e2; color: #991b1b; }
-    .b-gray { background: #f1f5f9; color: #475569; }
-    .b-purple { background: #ede9fe; color: #5b21b6; }
-    .badge-click { cursor: pointer; }
-    .badge-click:hover { filter: brightness(0.93); }
-
-    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
-    table.sch-list-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; background: #fff; min-width: 780px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef2f6; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
-    th { background: #f8fafc; font-weight: 700; color: #475569; font-size: 12.5px; white-space: nowrap; }
-    tbody tr:hover { background: #fafcff; }
-    tr.is-conflict { background: #fef2f2 !important; }
-    tr.is-changed { background: #fffdf0; }
-    tr.is-cancelled { opacity: 0.72; background: #f8fafc; }
-    tr.is-cancelled .topic-txt { text-decoration: line-through; color: #64748b; }
-    tr.is-done { opacity: 0.65; }
-    tr.is-today { background: #f0fdf4 !important; }
-    .mx-day-head.is-today { background: #dcfce7; color: #166534; border-bottom-color: #86efac; }
-    .pill-btn.today-on { background: #dcfce7; border-color: #22c55e; color: #15803d; }
-
-    .star-btn {
-      background: transparent; border: none; padding: 0 3px; font-size: 16px; cursor: pointer;
-      color: #cbd5e1; line-height: 1; transition: transform 0.1s;
-    }
-    .star-btn.on { color: #f59e0b; }
-    .star-btn:hover { transform: scale(1.18); }
-
-    .topic-txt { white-space: pre-line; word-break: break-word; font-weight: 600; color: #0f172a; line-height: 1.48; }
-    .prev-hint {
-      display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 4px;
-      font-size: 11px; font-weight: 600; background: #fef3c7; color: #92400e;
-    }
-    .prev-hint.cancel { background: #fee2e2; color: #991b1b; }
-    .note-btn {
-      background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; border-radius: 5px;
-      padding: 2px 7px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
-    }
-    .note-btn:hover { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
-    .my-note-txt { font-size: 11.5px; color: #0f766e; font-weight: 700; margin-top: 3px; word-break: break-word; }
-
-    /* Matrix View */
-    .mx-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; }
-    .mx-day-head {
-      background: #eff6ff; color: #1e3a8a; font-weight: 800; font-size: 13px;
-      padding: 7px 12px; border-bottom: 1px solid #bfdbfe;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .mx-tbl { min-width: 700px; }
-    .mx-tbl th, .mx-tbl td { border-right: 1px solid #eef2f6; }
-    .mx-card {
-      background: #fff; border: 1px solid #e2e8f0; border-left: 3px solid var(--primary);
-      border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; line-height: 1.45;
-    }
-    .mx-card:last-child { margin-bottom: 0; }
-    .mx-card.offline { border-left-color: #d97706; background: #fffdf5; }
-    .mx-card.changed { border-left-color: #f59e0b; background: #fffbeb; }
-    .mx-card.cancelled { border-left-color: #dc2626; background: #fef2f2; opacity: 0.8; }
-    .mx-card.cancelled .topic-txt { text-decoration: line-through; color: #64748b; }
-    .mx-card.conflict { border-color: #f87171; background: #fef2f2; }
-
-    .empty { padding: 36px 20px; text-align: center; color: #64748b; font-size: 13px; line-height: 1.7; }
-    .footer-note { margin-top: 12px; text-align: center; font-size: 11.5px; color: #94a3b8; }
-    .toast {
-      position: fixed; right: 18px; bottom: 18px; background: #0f172a; color: #fff;
-      padding: 9px 15px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.24); display: none; z-index: 300;
-    }
-    @media (max-width: 720px) {
-      header.share-header { padding: 10px 12px; }
-      .container { padding: 0 10px 30px; }
-      .card { padding: 10px; }
-      .sh-title { font-size: 15px; }
-    }
+    .meta { font-size: 12px; color: var(--muted); }
+    .summary { font-size: 13px; color: #334155; line-height: 1.55; }
+    #searchResults { margin-top: 12px; display: none; }
+    .footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 32px; }
   </style>
 </head>
 <body>
-  <header class="share-header">
-    <div class="sh-top-bar">
-      <div class="sh-title-row">
-        <span class="sh-title" id="hdrTitle">📅 3GPP Schedule</span>
-        <div class="wg-picker-wrap" onclick="event.stopPropagation()">
-          <button type="button" id="wgPickerBtn" class="sh-mt-select wg-picker-btn" onclick="toggleWgPanel(event)" title="Filter by 3GPP Working Group (RAN / SA / CT)">
-            <span id="wgPickerLabel">🌐 All WGs</span>
-            <span class="wg-caret">▾</span>
-          </button>
-          <div class="wg-panel" id="wgPanel" onclick="event.stopPropagation()"></div>
-        </div>
-        <select id="meetingSelect" class="sh-mt-select" onchange="switchMeeting(this.value)" title="Select meeting schedule to view"></select>
-        <span class="sh-pill" id="hdrStatusPill" style="display:none;"></span>
-        <span class="sh-pill exp" id="hdrExpPill" style="display:none;">🧪 Experimental</span>
-      </div>
-      <div class="sh-head-right">
-        <button type="button" class="hdr-btn" onclick="copyDeepLink()" title="Copy direct link to this meeting schedule">🔗 Link</button>
-        <button type="button" class="hdr-btn" onclick="refreshCurrentMeeting(true)" title="Fetch latest schedule now">🔄 Refresh</button>
-        <button type="button" class="hdr-btn" onclick="exportMyIcs()" title="Export starred sessions (or filtered sessions) to .ics">📅 .ics</button>
-        <div class="hdr-dd-wrap" onclick="event.stopPropagation()">
-          <button type="button" class="hdr-btn" onclick="toggleHdrMenu(event)" title="Auto-refresh cadence & personal notes backup">⚙️ More ▾</button>
-          <div class="hdr-dd-menu" id="hdrMoreMenu" onclick="event.stopPropagation()">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
-              <span style="font-size:11px;font-weight:700;color:#64748b;">📡 Auto-Refresh</span>
-              <button type="button" class="pill-btn" id="btnAutoRefresh" style="height:22px;padding:0 8px;font-size:11px;" onclick="toggleAutoRefresh()">Auto: 30m</button>
-            </div>
-            <select id="selRefreshCadence" class="ctrl" style="width:100%;max-width:none;height:28px;font-size:12px;" onchange="onRefreshCadenceChange(this.value)">
-              <option value="smart" selected>Smart (2m Live / 30m Idle)</option>
-              <option value="120000">Every 2 min (In-Meeting)</option>
-              <option value="900000">Every 15 min</option>
-              <option value="3600000">Every 60 min (Idle)</option>
-            </select>
-            <div class="hdr-dd-sep"></div>
-            <div style="font-size:11px;font-weight:700;color:#64748b;padding:2px 4px;">🔒 Local Stars &amp; Notes (Browser-Only)</div>
-            <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); exportMyPrefsJson();"><span>💾 Backup My Notes (.json)</span></button>
-            <button type="button" class="hdr-dd-item" onclick="closeHdrMenu(); triggerImportMyPrefs();"><span>📂 Restore Notes from Backup</span></button>
-            <input type="file" id="impPrefsFile" accept=".json" style="display:none;" onchange="importMyPrefsJson(this)" />
-          </div>
-        </div>
-      </div>
+  <header class="nav">
+    <div class="brand">📡 3GPP Portal</div>
+    <nav class="nav-links">
+      <a href="index.html" class="active">🏠 首页总览</a>
+      <a href="schedule.html">📅 会议日程</a>
+      <a href="#news">📰 最新进展</a>
+      <a href="guide.html">📖 科普与手册</a>
+    </nav>
+    <div class="mode-switch" title="切换面向非从业人员的科普视角或面向同行的专业视角">
+      <button id="btnPlain" class="active" onclick="setMode('plain')">科普视角</button>
+      <button id="btnTech" onclick="setMode('tech')">专业视角</button>
     </div>
-    <div class="sh-meta" id="hdrMeta">Loading meeting schedule manifest...</div>
   </header>
 
   <main class="container">
-    <div class="card">
-      <div class="toolbar">
-        <div class="tb-left">
-          <div class="seg-pills">
-            <button type="button" class="seg-pill active" id="btnModeList" onclick="setViewMode('list')">📋 List</button>
-            <button type="button" class="seg-pill" id="btnModeMatrix" onclick="setViewMode('matrix')">🗓️ Room Matrix</button>
-          </div>
-          <input type="text" id="fQuery" class="ctrl" style="flex:1;min-width:160px;max-width:280px;" placeholder="🔍 Search topic / AI / room / chair / my note..." oninput="renderAll()" />
-          <select id="fDay" class="ctrl" onchange="renderAll()"><option value="">All Days</option></select>
-          <select id="fRoom" class="ctrl" onchange="renderAll()"><option value="">All Rooms</option></select>
-          <select id="fType" class="ctrl" onchange="renderAll()">
-            <option value="">Online + Offline</option>
-            <option value="Online">🟢 Online Only</option>
-            <option value="Offline">🟠 Offline Only</option>
-          </select>
-          <button type="button" class="pill-btn" id="btnToday" onclick="toggleTodayFilter()" style="display:none;" title="Filter to today's sessions">📍 Today</button>
-          <button type="button" class="pill-btn" id="btnOnlyStar" onclick="toggleOnlyStarred()">⭐ Starred (<span id="starCnt">0</span>)</button>
-          <button type="button" class="pill-btn" id="btnOnlyChanged" onclick="toggleOnlyChanged()" style="display:none;">🔄 Changed (<span id="chgCnt">0</span>)</button>
-          <button type="button" class="pill-btn" id="btnReset" style="display:none;color:#b45309;border-color:#fcd34d;background:#fffbeb;" onclick="resetFilters()">✕ Reset</button>
-        </div>
-        <div class="tb-right">
-          <span id="matchHint" style="font-size:12px;color:#64748b;font-weight:700;"></span>
-        </div>
+    <section class="hero">
+      <h1>看懂 5G-Advanced 与 6G 国际标准进展</h1>
+      <p>自动聚合 3GPP 官方会议日程、最新新闻与 Release 演进动态。无需安装软件，支持按「科普视角」快速浏览，也支持「专业视角」直达会议议程与官方 FTP 原文。</p>
+      <div class="search-bar">
+        <input id="globalSearch" type="text" placeholder="🔍 搜索会议、6G、AI/ML、NTN、RAN2 或科普词条..." oninput="runSearch(this.value)" />
       </div>
+      <div id="searchResults"></div>
+    </section>
 
-      <div id="bannersBox"></div>
-      <div id="contentBox"><div class="empty">⏳ Loading meeting schedule...</div></div>
-    </div>
+    <section class="stats-grid">
+      <div class="stat-card"><div class="num" id="stLive">-</div><div class="lbl">🟢 正在进行的会议 (Live)</div></div>
+      <div class="stat-card"><div class="num" id="stUp">-</div><div class="lbl">🔵 即将召开的会议 (Upcoming)</div></div>
+      <div class="stat-card"><div class="num" id="stMt">-</div><div class="lbl">📅 当前纳管日程总数</div></div>
+      <div class="stat-card"><div class="num" id="stNews">-</div><div class="lbl">📰 官方最新新闻条目</div></div>
+    </section>
 
-    <div class="footer-note">
-      <div>🧪 <b>Beta Version:</b> Schedules are auto-synced from 3GPP FTP and may contain parsing inaccuracies. If you spot any issues or missing sessions, please contact <a href="mailto:your.email@example.com" style="color:#64748b;font-weight:600;">your.email@example.com</a>.</div>
-      <div style="margin-top:4px;">Your ⭐ stars and personal notes are stored locally in your own browser only · Press <code>/</code> or <code>Ctrl+F</code> to search.</div>
-    </div>
+    <section id="releases">
+      <div class="sec-title"><h2>🗺️ Release 演进速览（5G-A → 6G）</h2><a href="guide.html#release" class="meta">查看详细说明 →</a></div>
+      <div class="card-grid">
+        <div class="card"><div><span class="tag">Rel-18</span><span class="meta">5G-Advanced 第一版</span></div><div class="summary">聚焦 AI/ML 空口研究、XR 增强、网络节能与 NTN 卫星通信演进。</div></div>
+        <div class="card"><div><span class="tag">Rel-19</span><span class="meta">5G-Advanced 持续增强</span></div><div class="summary">推进 AI/ML 标准化、通感一体（ISAC）研究与更低功耗物联网。</div></div>
+        <div class="card"><div><span class="tag">Rel-20</span><span class="meta">迈向 6G 研究起点</span></div><div class="summary">启动 6G 无线需求、空口架构与数据采集框架等基础研究。</div></div>
+      </div>
+    </section>
+
+    <section id="news">
+      <div class="sec-title"><h2>📰 3GPP 官方最新进展</h2><span class="meta" id="newsUpdated">加载中...</span></div>
+      <div class="card-grid" id="newsGrid"><div class="card"><div class="meta">正在加载 data/news.json...</div></div></div>
+    </section>
+
+    <footer class="footer">
+      <div>🧪 Beta Version · 数据自动同步自 3GPP 官方网站与 FTP，仅供参考；个人标星与备注仅存浏览器本地。</div>
+    </footer>
   </main>
 
-  <div class="toast" id="toast"></div>
-
   <script>
-    const STATE = {
-      manifest: [],
-      selectedWg: "ALL",
-      currentMeetingId: "",
-      meeting: {},
-      experimental: false,
-      sourceFiles: [],
-      sourceUrls: [],
-      items: [],
-      lastSyncedAt: "",
-      viewMode: "list",
-      onlyStarred: false,
-      onlyChanged: false,
-      autoRefresh: true,
-      refreshCadence: "smart",
-      activeIntervalMs: 1800000,
-      refreshTimer: null,
-      prefs: { stars: {}, notes: {} },
-    };
-
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const STATE = { mode: "plain", news: [], index: [], manifest: [] };
+    function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+    function setMode(m) {
+      STATE.mode = m;
+      document.getElementById("btnPlain").classList.toggle("active", m === "plain");
+      document.getElementById("btnTech").classList.toggle("active", m === "tech");
+      renderNews();
     }
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(el._t);
-      el._t = setTimeout(() => { el.style.display = "none"; }, 3000);
+    function renderNews() {
+      const box = document.getElementById("newsGrid");
+      if (!STATE.news.length) {
+        box.innerHTML = `<div class="card"><div class="meta">暂无已同步新闻，运行 <code>scripts/sync_3gpp_news.py</code> 后将自动填充。</div></div>`;
+        return;
+      }
+      box.innerHTML = STATE.news.slice(0, 9).map(n => {
+        const sum = STATE.mode === "plain"
+          ? (n.summary_plain || n.summary_tech || "点击标题查看 3GPP 官方新闻原文。")
+          : (n.summary_tech || n.summary_plain || "点击标题查看 3GPP 官方新闻原文。");
+        const tags = (n.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("");
+        return `<div class="card">
+          <div>${tags}<span class="meta">${esc(n.date || "")}</span></div>
+          <h3><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a></h3>
+          <div class="summary">${esc(sum)}</div>
+        </div>`;
+      }).join("");
     }
-
-    function itemFingerprint(it) {
-      const ag = String(it.agenda_item || "").trim().toLowerCase();
-      const head = String(it.topic || "").split(/\r?\n/)[0].trim().toLowerCase().slice(0, 64);
-      const st = String(it.session_type || "Online").toLowerCase();
-      return `${st}|${ag}|${head}`;
+    function runSearch(qRaw) {
+      const q = (qRaw || "").trim().toLowerCase();
+      const box = document.getElementById("searchResults");
+      if (!q) { box.style.display = "none"; box.innerHTML = ""; return; }
+      const hits = STATE.index.filter(x => `${x.title} ${x.tag} ${x.summary}`.toLowerCase().includes(q)).slice(0, 8);
+      box.style.display = "block";
+      if (!hits.length) {
+        box.innerHTML = `<div class="card" style="color:#334155;"><div class="meta">未找到匹配 “${esc(qRaw)}” 的公开结果</div></div>`;
+        return;
+      }
+      box.innerHTML = `<div class="card" style="color:#1e293b;gap:8px;">` + hits.map(h =>
+        `<div style="border-bottom:1px solid #eef2f6;padding-bottom:6px;">
+          <span class="tag">${esc(h.tag || h.type)}</span>
+          <a href="${esc(h.url)}" style="font-weight:700;color:#0f172a;text-decoration:none;">${esc(h.title)}</a>
+          <div class="meta">${esc(h.date || "")} ${esc(h.summary || "")}</div>
+        </div>`
+      ).join("") + `</div>`;
     }
-
-    function storageKey() {
-      const code = (STATE.meeting && STATE.meeting.meeting_code) ? STATE.meeting.meeting_code : (STATE.currentMeetingId || "default");
-      return "3gpp_pages_schedule_prefs_v1::" + code;
-    }
-
-    function loadLocalPrefs() {
+    async function init() {
       try {
-        const raw = localStorage.getItem(storageKey());
-        if (raw) {
-          const obj = JSON.parse(raw);
-          STATE.prefs = {
-            stars: (obj && typeof obj.stars === "object" && obj.stars) ? obj.stars : {},
-            notes: (obj && typeof obj.notes === "object" && obj.notes) ? obj.notes : {},
-          };
-          return;
+        const mr = await fetch("data/manifest.json?t=" + Date.now());
+        if (mr.ok) {
+          const md = await mr.json();
+          const list = md.meetings || [];
+          STATE.manifest = list;
+          const today = new Date().toISOString().slice(0, 10);
+          document.getElementById("stMt").textContent = list.length;
+          document.getElementById("stLive").textContent = list.filter(m => m.start_date && m.end_date && today >= m.start_date && today <= m.end_date).length;
+          document.getElementById("stUp").textContent = list.filter(m => m.start_date && today < m.start_date).length;
         }
       } catch (_) {}
-      STATE.prefs = { stars: {}, notes: {} };
-    }
-
-    function saveLocalPrefs() {
-      try { localStorage.setItem(storageKey(), JSON.stringify(STATE.prefs)); } catch (_) {}
-    }
-
-    function normalizeRoomName(raw) {
-      const s = String(raw || "").trim().replace(/\s+/g, " ");
-      if (!s) return "Main Room";
-      if (/^main\s*room$/i.test(s)) return "Main Room";
-      if (/session\s*schedule$/i.test(s)) return "General / Notes";
-      const brk = /^brk\s*(\d+)\s*room$/i.exec(s);
-      if (brk) return `Brk ${brk[1]} Room`;
-      const sl = /^sl\s*(\d+)\s*room$/i.exec(s);
-      if (sl) return `SL ${sl[1]} Room`;
-      return s;
-    }
-
-    function toggleHdrMenu(e) {
-      if (e) e.stopPropagation();
-      closeWgPanel();
-      const m = document.getElementById("hdrMoreMenu");
-      if (m) m.classList.toggle("open");
-    }
-    function closeHdrMenu() {
-      const m = document.getElementById("hdrMoreMenu");
-      if (m) m.classList.remove("open");
-    }
-    function toggleWgPanel(e) {
-      if (e) e.stopPropagation();
-      closeHdrMenu();
-      const p = document.getElementById("wgPanel");
-      const b = document.getElementById("wgPickerBtn");
-      if (p) {
-        const willOpen = !p.classList.contains("open");
-        p.classList.toggle("open", willOpen);
-        if (b) b.classList.toggle("open", willOpen);
-      }
-    }
-    function closeWgPanel() {
-      const p = document.getElementById("wgPanel");
-      const b = document.getElementById("wgPickerBtn");
-      if (p) p.classList.remove("open");
-      if (b) b.classList.remove("open");
-    }
-    function selectWgFromPanel(val) {
-      closeWgPanel();
-      onWgFilterChange(val);
-    }
-    document.addEventListener("click", () => { closeHdrMenu(); closeWgPanel(); });
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape") { closeHdrMenu(); closeWgPanel(); return; }
-      const tag = (e.target && e.target.tagName || "").toLowerCase();
-      const inInput = tag === "input" || tag === "textarea" || tag === "select";
-      if ((e.key === "/" && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f")) {
-        const qEl = document.getElementById("fQuery");
-        if (qEl) { e.preventDefault(); qEl.focus(); qEl.select(); }
-      }
-    });
-
-    function getTodayYmd() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    }
-    function findTodayDayOption() {
-      const t = getTodayYmd();
-      const fDay = document.getElementById("fDay");
-      if (!fDay) return "";
-      for (const opt of fDay.options) {
-        if (opt.value && opt.value.startsWith(t)) return opt.value;
-      }
-      return "";
-    }
-    function toggleTodayFilter() {
-      const fDay = document.getElementById("fDay");
-      const todayOpt = findTodayDayOption();
-      if (!fDay || !todayOpt) return;
-      fDay.value = (fDay.value === todayOpt) ? "" : todayOpt;
-      renderAll();
-    }
-
-    function inferDateFromMeetingStart(dayLbl) {
-      const s = String((STATE.meeting && STATE.meeting.start_date) || "").trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
-      const wdMap = { mon: 0, monday: 0, tue: 1, tuesday: 1, wed: 2, wednesday: 2, thu: 3, thursday: 3, fri: 4, friday: 4, sat: 5, saturday: 5, sun: 6, sunday: 6 };
-      const m = /\b(Mon|Monday|Tue|Tuesday|Wed|Wednesday|Thu|Thursday|Fri|Friday|Sat|Saturday|Sun|Sunday)\b/i.exec(String(dayLbl || ""));
-      if (!m) return "";
-      const targetWd = wdMap[m[1].toLowerCase()];
-      if (targetWd === undefined) return "";
-      const base = new Date(s + "T00:00:00Z");
-      const baseWd = (base.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
-      if (baseWd === 6) {
-        const delta = (targetWd - baseWd + 7) % 7;
-        base.setUTCDate(base.getUTCDate() + delta);
-      } else {
-        // Anchor Mon..Sat to the same week's Monday (e.g. Tue Dec 8 start -> Mon is Dec 7, not Dec 14)
-        base.setUTCDate(base.getUTCDate() + (targetWd - baseWd));
-      }
-      return base.toISOString().slice(0, 10);
-    }
-
-    function normalizeDayLabel(it) {
-      const raw = String((it && (it.day_display || it.day_label)) || "").trim();
-      if (/^day\s*1$/i.test(raw)) return "General / Notes (Day 1)";
-      if (!raw) return "Unscheduled";
-      // 若尚未带 YYYY-MM-DD 且当前会议已知 start_date，自动补全具体日期（如 "2026-11-16 Mon"）
-      if (!/^20\d{2}-\d{2}-\d{2}/.test(raw)) {
-        const ymd = String((it && it.schedule_date) || "").trim() || inferDateFromMeetingStart(raw);
-        if (/^20\d{2}-\d{2}-\d{2}$/.test(ymd)) {
-          return `${ymd} ${raw}`;
-        }
-      }
-      return raw;
-    }
-
-    function dayChronoRank(dayStr) {
-      const s = String(dayStr || "").trim();
-      const ymd = /(20\d{2}-\d{2}-\d{2})/.exec(s);
-      const wdMatch = /\b(Mon|Monday|Tue|Tuesday|Wed|Wednesday|Thu|Thursday|Fri|Friday|Sat|Saturday|Sun|Sunday)\b/i.exec(s);
-      const wdMap = { mon: 1, monday: 1, tue: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6, sun: 7, sunday: 7 };
-      const wdRank = wdMatch ? (wdMap[wdMatch[1].toLowerCase()] || 8) : 8;
-      if (ymd) return `1_${ymd[1]}_${wdRank}`;
-      if (wdMatch) return `2_${wdRank}_${s}`;
-      if (/general|day\s*1/i.test(s)) return `9_9_${s}`;
-      return `8_8_${s}`;
-    }
-
-    function timeStartMinutes(slot) {
-      const s = String(slot || "").trim();
-      if (!s || /^tbd$/i.test(s) || s === "-") return 99999;
-      const m = /(\d{1,2}):(\d{2})/.exec(s);
-      if (!m) return 99998;
-      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-    }
-
-    function exportMyPrefsJson() {
-      const payload = {
-        app: "3GPP Meeting Schedule Personal Backup",
-        exported_at: new Date().toISOString(),
-        meeting_code: (STATE.meeting && STATE.meeting.meeting_code) || STATE.currentMeetingId || "all",
-        storage_key: storageKey(),
-        prefs: STATE.prefs,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const code = ((STATE.meeting && STATE.meeting.meeting_code) || "3GPP").replace(/[^\w\-]+/g, "_");
-      a.href = url;
-      a.download = `${code}_MyStarsAndNotes.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast("💾 Exported personal stars & notes backup (.json)");
-    }
-
-    function triggerImportMyPrefs() {
-      const inp = document.getElementById("impPrefsFile");
-      if (inp) { inp.value = ""; inp.click(); }
-    }
-
-    function importMyPrefsJson(inp) {
-      const f = inp && inp.files && inp.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const obj = JSON.parse(String(ev.target.result || "{}"));
-          const p = (obj && obj.prefs && typeof obj.prefs === "object") ? obj.prefs : obj;
-          if (!p || (typeof p.stars !== "object" && typeof p.notes !== "object")) {
-            throw new Error("Invalid backup format");
-          }
-          STATE.prefs = {
-            stars: Object.assign({}, STATE.prefs.stars, p.stars || {}),
-            notes: Object.assign({}, STATE.prefs.notes, p.notes || {}),
-          };
-          saveLocalPrefs();
-          renderAll();
-          showToast("✅ Personal stars & notes restored!");
-        } catch (err) {
-          alert("❌ Failed to restore backup: " + err.message);
-        }
-      };
-      reader.readAsText(f, "utf-8");
-    }
-
-    function isStarred(it) { return Boolean(STATE.prefs.stars[itemFingerprint(it)]); }
-    function getMyNote(it) { return String(STATE.prefs.notes[itemFingerprint(it)] || "").trim(); }
-
-    function toggleStarByIdx(idx) {
-      const it = STATE.items[idx];
-      if (!it) return;
-      const fp = itemFingerprint(it);
-      if (STATE.prefs.stars[fp]) {
-        delete STATE.prefs.stars[fp];
-        showToast("Removed from Starred");
-      } else {
-        STATE.prefs.stars[fp] = 1;
-        showToast("⭐ Added to Starred (saved locally in your browser)");
-      }
-      saveLocalPrefs();
-      renderAll();
-    }
-
-    function editMyNoteByIdx(idx) {
-      const it = STATE.items[idx];
-      if (!it) return;
-      const fp = itemFingerprint(it);
-      const cur = STATE.prefs.notes[fp] || "";
-      const next = prompt(`Personal note for "${(it.topic || it.agenda_item || "").split("\n")[0].slice(0, 42)}" (stored locally in browser; leave blank to clear):`, cur);
-      if (next === null) return;
-      const trimmed = next.trim();
-      if (trimmed) STATE.prefs.notes[fp] = trimmed;
-      else delete STATE.prefs.notes[fp];
-      saveLocalPrefs();
-      renderAll();
-      showToast(trimmed ? "📝 Personal note saved" : "Personal note cleared");
-    }
-
-    function parseTimeRangeMinutes(slot) {
-      const m = /(\d{1,2}):(\d{2})\s*[-–~]\s*(\d{1,2}):(\d{2})/.exec(String(slot || ""));
-      if (!m) return null;
-      return [parseInt(m[1], 10) * 60 + parseInt(m[2], 10), parseInt(m[3], 10) * 60 + parseInt(m[4], 10)];
-    }
-
-    function computePersonalConflicts() {
-      const conflictIdx = new Set();
-      const starredActive = STATE.items
-        .map((it, idx) => ({ it, idx }))
-        .filter(x => isStarred(x.it) && x.it.status !== "Cancelled");
-      for (let i = 0; i < starredActive.length; i++) {
-        for (let j = i + 1; j < starredActive.length; j++) {
-          const a = starredActive[i].it;
-          const b = starredActive[j].it;
-          const dayA = (a.schedule_date || a.day_display || "").trim();
-          const dayB = (b.schedule_date || b.day_display || "").trim();
-          if (!dayA || dayA !== dayB) continue;
-          const rA = parseTimeRangeMinutes(a.time_slot);
-          const rB = parseTimeRangeMinutes(b.time_slot);
-          if (rA && rB) {
-            if (rA[0] < rB[1] && rB[0] < rA[1]) {
-              conflictIdx.add(starredActive[i].idx);
-              conflictIdx.add(starredActive[j].idx);
-            }
-          } else if (a.time_slot && a.time_slot === b.time_slot) {
-            conflictIdx.add(starredActive[i].idx);
-            conflictIdx.add(starredActive[j].idx);
-          }
-        }
-      }
-      return conflictIdx;
-    }
-
-    function parseMeetingSeqNum(code) {
-      const m = /#(\d+)/.exec(String(code || ""));
-      return m ? parseInt(m[1], 10) : null;
-    }
-
-    function getMeetingPhaseStatus(mObj, entryObj, itemsArr = null) {
-      const todayYmd = getTodayYmd();
-      let startStr = String((mObj && mObj.start_date) || (entryObj && entryObj.start_date) || "").trim();
-      let endStr = String((mObj && mObj.end_date) || (entryObj && entryObj.end_date) || "").trim();
-      if (!startStr && Array.isArray(itemsArr) && itemsArr.length) {
-        const itemDates = itemsArr.map(x => String(x.schedule_date || "").trim()).filter(s => /^20\d{2}-\d{2}-\d{2}$/.test(s)).sort();
-        if (itemDates.length) {
-          startStr = itemDates[0];
-          if (!endStr) endStr = itemDates[itemDates.length - 1];
-        }
-      }
-      if (startStr && !endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) {
-        const dt = new Date(startStr + "T00:00:00Z");
-        dt.setUTCDate(dt.getUTCDate() + 4);
-        endStr = dt.toISOString().slice(0, 10);
-      }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(startStr) && /^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
-        if (todayYmd >= startStr && todayYmd <= endStr) return { key: "live", label: "🟢 Live", tag: " [Live]" };
-        if (todayYmd < startStr) return { key: "upcoming", label: "🔵 Upcoming", tag: " [Upcoming]" };
-        return { key: "ended", label: "⚪ Ended", tag: " [Ended]" };
-      }
-      if (Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental))) {
-        return { key: "ended", label: "⚪ Ended", tag: " [Ended]" };
-      }
-      return { key: "", label: "", tag: "" };
-    }
-
-    function isMeetingExperimental(mObj, entryObj, itemsArr = null) {
-      const st = getMeetingPhaseStatus(mObj, entryObj, itemsArr);
-      if (st.key === "live" || st.key === "upcoming") return false;
-      if (st.key === "ended") return true;
-      return Boolean((mObj && mObj.experimental) || (entryObj && entryObj.experimental));
-    }
-
-    function populateFacets() {
-      const days = [], rooms = [];
-      for (const it of STATE.items) {
-        const d = normalizeDayLabel(it);
-        const r = normalizeRoomName(it.room);
-        if (d && !days.includes(d)) days.push(d);
-        if (r && !rooms.includes(r)) rooms.push(r);
-      }
-      days.sort((a, b) => dayChronoRank(a).localeCompare(dayChronoRank(b)));
-      const shortOpt = (s, n = 28) => s.length > n ? s.slice(0, n) + "…" : s;
-      const fDay = document.getElementById("fDay");
-      const oldDay = fDay.value;
-      fDay.innerHTML = `<option value="">All Days (${days.length})</option>` + days.map(d => `<option value="${esc(d)}" title="${esc(d)}">${esc(shortOpt(d, 22))}</option>`).join("");
-      if (days.includes(oldDay)) fDay.value = oldDay;
-
-      const fRoom = document.getElementById("fRoom");
-      const oldRoom = fRoom.value;
-      fRoom.innerHTML = `<option value="">All Rooms (${rooms.length})</option>` + rooms.map(r => `<option value="${esc(r)}" title="${esc(r)}">${esc(shortOpt(r, 26))}</option>`).join("");
-      if (rooms.includes(oldRoom)) fRoom.value = oldRoom;
-    }
-
-    function renderHeader() {
-      const m = STATE.meeting || {};
-      const code = m.meeting_code || STATE.currentMeetingId || "3GPP Schedule";
-      const isExp = Boolean(STATE.experimental);
-      document.title = `${isExp ? "[Experimental] " : ""}${code} — 3GPP Meeting Schedule`;
-      document.getElementById("hdrTitle").textContent = "📅 3GPP Schedule";
-
-      const stInfo = getMeetingPhaseStatus(m, m, STATE.items);
-      const stPill = document.getElementById("hdrStatusPill");
-      if (stPill) {
-        if (stInfo.key) {
-          stPill.className = "sh-pill " + stInfo.key;
-          stPill.textContent = stInfo.label;
-          stPill.style.display = "inline-flex";
-        } else {
-          stPill.style.display = "none";
-        }
-      }
-      const expPill = document.getElementById("hdrExpPill");
-      if (expPill) expPill.style.display = (isExp && stInfo.key !== "ended") ? "inline-flex" : "none";
-
-      const bits = [];
-      if (m.wg_name) bits.push(`WG: <b>${esc(m.wg_name)}</b>`);
-      if (m.start_date) bits.push(`Dates: <b>${esc(m.start_date)}${m.end_date ? " ~ " + esc(m.end_date) : ""}</b>`);
-      const locClean = String(m.location || "").trim();
-      if (locClean && locClean !== "3GPP FTP Auto") bits.push(`Venue: <b>${esc(locClean)}</b>`);
-      if (STATE.sourceFiles.length) {
-        const srcLinks = STATE.sourceFiles.map((fn, idx) => {
-          const cleanFn = String(fn || "").replace("3GPP Hub 管理员发布", "3GPP Hub");
-          const u = STATE.sourceUrls[idx];
-          return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(cleanFn)}</a>` : `<b>${esc(cleanFn)}</b>`;
-        }).join(" + ");
-        bits.push(`Source: ${srcLinks}`);
-      }
-      if (STATE.lastSyncedAt) bits.push(`Synced (GitHub): <b>${esc(STATE.lastSyncedAt)}</b>`);
-      document.getElementById("hdrMeta").innerHTML = bits.join(" &nbsp;|&nbsp; ") || "Public 3GPP Meeting Schedule";
-    }
-
-    function setViewMode(mode) {
-      STATE.viewMode = mode;
-      document.getElementById("btnModeList").classList.toggle("active", mode === "list");
-      document.getElementById("btnModeMatrix").classList.toggle("active", mode === "matrix");
-      renderAll();
-    }
-
-    function toggleOnlyStarred() { STATE.onlyStarred = !STATE.onlyStarred; renderAll(); }
-    function toggleOnlyChanged() { STATE.onlyChanged = !STATE.onlyChanged; renderAll(); }
-    function quickSelectFilter(id, val) {
-      const el = document.getElementById(id);
-      if (el) { el.value = val; renderAll(); }
-    }
-    function resetFilters() {
-      document.getElementById("fQuery").value = "";
-      document.getElementById("fDay").value = "";
-      document.getElementById("fRoom").value = "";
-      document.getElementById("fType").value = "";
-      STATE.onlyStarred = false;
-      STATE.onlyChanged = false;
-      renderAll();
-    }
-
-    function isItemChanged(it) {
-      return Boolean(it.change_flag || it.status === "Changed" || it.status === "Cancelled" || it.status === "Delayed");
-    }
-
-    function statusBadgeHtml(it) {
-      const out = [];
-      if (it.change_flag === "NEW") out.push('<span class="badge b-green">🆕 New</span>');
-      else if (it.change_flag === "UPDATED") out.push('<span class="badge b-amber">🔄 Updated</span>');
-      else if (it.change_flag === "CANCELLED" || it.status === "Cancelled") out.push('<span class="badge b-red">❌ Cancelled</span>');
-      if (it.status === "Delayed") out.push('<span class="badge b-purple">🟣 Delayed</span>');
-      else if (it.status === "Done") out.push('<span class="badge b-gray">✅ Done</span>');
-      return out.join(" ");
-    }
-
-    function getFilteredIndexedItems() {
-      const q = (document.getElementById("fQuery").value || "").trim().toLowerCase();
-      const day = document.getElementById("fDay").value;
-      const room = document.getElementById("fRoom").value;
-      const stype = document.getElementById("fType").value;
-      return STATE.items
-        .map((it, idx) => ({ it, idx }))
-        .filter(({ it }) => {
-          if (day && normalizeDayLabel(it) !== day) return false;
-          if (room && normalizeRoomName(it.room) !== room) return false;
-          if (stype && (it.session_type || "Online") !== stype) return false;
-          if (STATE.onlyStarred && !isStarred(it)) return false;
-          if (STATE.onlyChanged && !isItemChanged(it)) return false;
-          if (q) {
-            const hay = `${normalizeDayLabel(it)} ${it.time_slot||""} ${normalizeRoomName(it.room)} ${it.agenda_item||""} ${it.topic||""} ${it.chair_or_lead||""} ${it.notes||""} ${getMyNote(it)}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        })
-        .sort((a, b) => {
-          const da = dayChronoRank(normalizeDayLabel(a.it));
-          const db = dayChronoRank(normalizeDayLabel(b.it));
-          if (da !== db) return da.localeCompare(db);
-          const ta = timeStartMinutes(a.it.time_slot);
-          const tb = timeStartMinutes(b.it.time_slot);
-          if (ta !== tb) return ta - tb;
-          return a.idx - b.idx;
-        });
-    }
-
-    function renderAll() {
-      const conflicts = computePersonalConflicts();
-      const starredTotal = STATE.items.filter(it => isStarred(it)).length;
-      const changedTotal = STATE.items.filter(it => isItemChanged(it)).length;
-      document.getElementById("starCnt").textContent = String(starredTotal);
-      document.getElementById("btnOnlyStar").classList.toggle("star-on", STATE.onlyStarred);
-
-      const chgBtn = document.getElementById("btnOnlyChanged");
-      document.getElementById("chgCnt").textContent = String(changedTotal);
-      chgBtn.style.display = changedTotal > 0 ? "inline-flex" : "none";
-      chgBtn.classList.toggle("chg-on", STATE.onlyChanged);
-
-      const todayOptVal = findTodayDayOption();
-      const todayBtn = document.getElementById("btnToday");
-      if (todayBtn) {
-        todayBtn.style.display = todayOptVal ? "inline-flex" : "none";
-        todayBtn.title = `Filter to today's sessions (${getTodayYmd()}, browser local time)`;
-        todayBtn.classList.toggle("today-on", Boolean(todayOptVal && document.getElementById("fDay").value === todayOptVal));
-      }
-
-      const hasF = Boolean(
-        document.getElementById("fQuery").value.trim() ||
-        document.getElementById("fDay").value ||
-        document.getElementById("fRoom").value ||
-        document.getElementById("fType").value ||
-        STATE.onlyStarred ||
-        STATE.onlyChanged
-      );
-      document.getElementById("btnReset").style.display = hasF ? "inline-flex" : "none";
-
-      const list = getFilteredIndexedItems();
-      document.getElementById("matchHint").textContent = `Showing ${list.length} / ${STATE.items.length} sessions`;
-
-      const banners = [];
-      const curPhase = getMeetingPhaseStatus(STATE.meeting, STATE.meeting, STATE.items);
-      if (curPhase.key !== "ended" && STATE.experimental) {
-        banners.push(
-          `<div class="banner experimental">` +
-            `<span>🧪 <b>Experimental Schedule:</b> This schedule is marked as experimental for reference only.</span>` +
-          `</div>`
-        );
-      }
-      if (conflicts.size > 0) {
-        banners.push(
-          `<div class="banner conflict">` +
-            `<span>⚠️ <b>Schedule Conflict Alert:</b> <b>${conflicts.size}</b> of your starred sessions overlap in time (highlighted in red).</span>` +
-            `<button type="button" class="pill-btn" style="height:26px;border-color:#fca5a5;color:#b91c1c;" onclick="STATE.onlyStarred=true;renderAll();">Show Starred Only</button>` +
-          `</div>`
-        );
-      }
-      const starredChanged = STATE.items.filter(it => isStarred(it) && (it.change_flag === "UPDATED" || it.change_flag === "CANCELLED" || it.status === "Changed" || it.status === "Cancelled"));
-      if (starredChanged.length > 0) {
-        banners.push(
-          `<div class="banner change">` +
-            `<span>🔔 <b>${starredChanged.length} of your starred sessions were updated or cancelled:</b> ${starredChanged.slice(0, 3).map(x => esc((x.agenda_item ? "AI " + x.agenda_item + " " : "") + (x.topic || "").split("\n")[0].slice(0, 28))).join("; ")}</span>` +
-          `</div>`
-        );
-      }
-      document.getElementById("bannersBox").innerHTML = banners.join("");
-
-      const box = document.getElementById("contentBox");
-      if (!list.length) {
-        box.innerHTML = `<div class="empty">${STATE.items.length ? "No matching sessions under current filters. Click \"✕ Reset\" to view all." : "No schedule items synced for this meeting yet."}</div>`;
-        return;
-      }
-
-      if (STATE.viewMode === "matrix") {
-        const dayMap = new Map();
-        for (const entry of list) {
-          const dk = normalizeDayLabel(entry.it);
-          if (dk === "Unscheduled" && entry.it.status === "Cancelled" && !entry.it.time_slot) continue;
-          if (!dayMap.has(dk)) dayMap.set(dk, []);
-          dayMap.get(dk).push(entry);
-        }
-        const roomRank = r => (/^Main Room$/i.test(r) ? "0_" : (/^Brk /i.test(r) ? "1_" : (/^General/i.test(r) ? "9_" : "2_"))) + r;
-        let html = "";
-        for (const [dayKey, dayEntries] of dayMap.entries()) {
-          const times = [];
-          const dayRoomsOrder = [];
-          const grid = new Map();
-          for (const entry of dayEntries) {
-            const ts = entry.it.time_slot || "TBD";
-            const rm = normalizeRoomName(entry.it.room);
-            if (!times.includes(ts)) times.push(ts);
-            if (!dayRoomsOrder.includes(rm)) dayRoomsOrder.push(rm);
-            const gk = ts + "|||" + rm;
-            if (!grid.has(gk)) grid.set(gk, []);
-            grid.get(gk).push(entry);
-          }
-          dayRoomsOrder.sort((a, b) => roomRank(a).localeCompare(roomRank(b), undefined, { numeric: true }));
-          const isTodayHdr = dayKey.startsWith(getTodayYmd());
-          html += `<div class="mx-wrap"><div class="mx-day-head ${isTodayHdr ? "is-today" : ""}"><span>📅 ${esc(dayKey)}${isTodayHdr ? " · Today" : ""}</span><span style="font-size:11.5px;font-weight:600;">${dayEntries.length} sessions · ${dayRoomsOrder.length} rooms</span></div>`;
-          html += `<table class="mx-tbl"><thead><tr><th style="width:112px;">Time Slot</th>${dayRoomsOrder.map(rm => `<th>🏛️ ${esc(rm)}</th>`).join("")}</tr></thead><tbody>`;
-          for (const ts of times) {
-            html += `<tr><td style="font-weight:700;color:#334155;white-space:nowrap;background:#fafbfd;">${esc(ts)}</td>`;
-            for (const rm of dayRoomsOrder) {
-              const cells = grid.get(ts + "|||" + rm) || [];
-              if (!cells.length) { html += `<td style="color:#cbd5e1;text-align:center;">-</td>`; continue; }
-              html += `<td>` + cells.map(({ it, idx }) => {
-                const isOff = it.session_type === "Offline";
-                const isCan = it.status === "Cancelled";
-                const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
-                const isConf = conflicts.has(idx);
-                const cls = ["mx-card", isOff ? "offline" : "", isCan ? "cancelled" : (isChg ? "changed" : ""), isConf ? "conflict" : ""].filter(Boolean).join(" ");
-                const myNote = getMyNote(it);
-                return `
-                  <div class="${cls}">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:3px;flex-wrap:wrap;">
-                      <span style="display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;">
-                        <button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})" title="Star session">★</button>
-                        <span class="badge ${isOff?'b-amber':'b-green'}">${isOff?'Offline':'Online'}</span>
-                        ${statusBadgeHtml(it)}
-                        ${isConf ? '<span class="badge b-red">⚠️ Conflict</span>' : ''}
-                        ${it.agenda_item ? `<span class="badge b-blue">AI ${esc(it.agenda_item)}</span>` : ''}
-                      </span>
-                      <button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">📝</button>
-                    </div>
-                    <div class="topic-txt">${esc(it.topic)}</div>
-                    ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(String(it.prev_schedule_info || "").replace(/^原\s*/, "Prev: "))}</span></div>` : ""}
-                    ${it.chair_or_lead ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">👤 ${esc(it.chair_or_lead)}</div>` : ""}
-                    ${myNote ? `<div class="my-note-txt">📝 ${esc(myNote)}</div>` : ""}
-                  </div>
-                `;
-              }).join("") + `</td>`;
-            }
-            html += `</tr>`;
-          }
-          html += `</tbody></table></div>`;
-        }
-        box.innerHTML = html;
-        return;
-      }
-
-      box.innerHTML = `
-        <div class="tbl-wrap">
-          <table class="sch-list-tbl">
-            <thead>
-              <tr>
-                <th style="width:36px;text-align:center;" title="Star session (stored locally in your browser)">★</th>
-                <th style="width:118px;">Date / Day</th>
-                <th style="width:102px;">Time Slot</th>
-                <th style="width:148px;">Room / Type</th>
-                <th style="width:118px;">Agenda</th>
-                <th>Topic &amp; Change Tracking</th>
-                <th style="width:168px;">Chair / My Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.map(({ it, idx }) => {
-                const isOff = it.session_type === "Offline";
-                const isCan = it.status === "Cancelled";
-                const isChg = it.status === "Changed" || it.status === "Delayed" || it.change_flag === "UPDATED";
-                const isConf = conflicts.has(idx);
-                const isTodayRow = normalizeDayLabel(it).startsWith(getTodayYmd());
-                const rCls = [isConf ? "is-conflict" : "", isCan ? "is-cancelled" : (it.status === "Done" ? "is-done" : (isChg ? "is-changed" : (isTodayRow ? "is-today" : "")))].filter(Boolean).join(" ");
-                const myNote = getMyNote(it);
-                const docMeta = [it.chair_or_lead ? `👤 ${it.chair_or_lead}` : "", it.notes || ""].filter(Boolean).join(" · ");
-                return `
-                  <tr class="${rCls}">
-                    <td style="text-align:center;"><button type="button" class="star-btn ${isStarred(it)?'on':''}" onclick="toggleStarByIdx(${idx})">★</button></td>
-                    <td><b>${esc(normalizeDayLabel(it))}</b>${isConf ? '<br/><span class="badge b-red" style="margin-top:3px;">⚠️ Conflict</span>' : ''}</td>
-                    <td style="white-space:nowrap;font-weight:700;color:#1d4ed8;">${esc(it.time_slot || "-")}</td>
-                    <td>
-                      <span class="badge b-gray badge-click" onclick="quickSelectFilter('fRoom','${esc(normalizeRoomName(it.room)).replace(/'/g,"\\'")}')">🏛️ ${esc(normalizeRoomName(it.room))}</span>
-                      <div style="margin-top:4px;"><span class="badge ${isOff?'b-amber':'b-green'} badge-click" onclick="quickSelectFilter('fType','${isOff?'Offline':'Online'}')">${isOff?'🟠 Offline':'🟢 Online'}</span></div>
-                    </td>
-                    <td>${it.agenda_item ? `<span class="badge b-blue">AI ${esc(it.agenda_item)}</span>` : '<span style="color:#94a3b8;">-</span>'}</td>
-                    <td>
-                      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:2px;">${statusBadgeHtml(it)}</div>
-                      <div class="topic-txt">${esc(it.topic)}</div>
-                      ${it.prev_schedule_info ? `<div><span class="prev-hint ${isCan?'cancel':''}">${esc(String(it.prev_schedule_info || "").replace(/^原\s*/, "Prev: "))}</span></div>` : ""}
-                    </td>
-                    <td style="font-size:12px;color:#475569;">
-                      ${docMeta ? `<div>${esc(docMeta)}</div>` : ""}
-                      ${myNote ? `<div class="my-note-txt">📝 ${esc(myNote)}</div>` : ""}
-                      <div style="margin-top:4px;"><button type="button" class="note-btn" onclick="editMyNoteByIdx(${idx})">${myNote ? "✏️ Edit Note" : "📝 Add Note"}</button></div>
-                    </td>
-                  </tr>
-                `;
-              }).join("")}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    function exportMyIcs() {
-      const active = STATE.items.filter(x => x.status !== "Cancelled");
-      if (!active.length) return showToast("⚠️ No active schedule items to export");
-      const starred = active.filter(x => isStarred(x));
-      const targets = starred.length ? starred : getFilteredIndexedItems().map(x => x.it).filter(x => x.status !== "Cancelled");
-      const escIcs = s => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-      const code = (STATE.meeting && STATE.meeting.meeting_code) || "3GPP";
-      const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//3GPP Schedule Pages//EN", "CALSCALE:GREGORIAN"];
-      let count = 0;
-      for (let i = 0; i < targets.length; i++) {
-        const it = targets[i];
-        const ymd = String(it.schedule_date || "").replace(/-/g, "");
-        if (!/^\d{8}$/.test(ymd)) continue;
-        const tm = /(\d{1,2}):(\d{2})\s*[-–~]\s*(\d{1,2}):(\d{2})/.exec(it.time_slot || "");
-        const sh = tm ? String(parseInt(tm[1], 10)).padStart(2, "0") + tm[2] + "00" : "090000";
-        const eh = tm ? String(parseInt(tm[3], 10)).padStart(2, "0") + tm[4] + "00" : "103000";
-        const firstLine = String(it.topic || "").split("\n")[0].slice(0, 90);
-        const summary = `[${code}${it.session_type === "Offline" ? " Offline" : ""}] ${it.agenda_item ? "AI " + it.agenda_item + " " : ""}${firstLine}`;
-        const note = getMyNote(it);
-        const desc = [it.topic, it.chair_or_lead ? "Chair/Lead: " + it.chair_or_lead : "", note ? "My Note: " + note : ""].filter(Boolean).join("\n");
-        lines.push("BEGIN:VEVENT");
-        lines.push(`UID:3gpp-pages-${i}-${ymd}-${sh}@github.io`);
-        lines.push(`DTSTART:${ymd}T${sh}`);
-        lines.push(`DTEND:${ymd}T${eh}`);
-        lines.push(`SUMMARY:${escIcs(summary)}`);
-        lines.push(`LOCATION:${escIcs(it.room || "Main Room")}`);
-        lines.push(`DESCRIPTION:${escIcs(desc)}`);
-        lines.push("END:VEVENT");
-        count += 1;
-      }
-      lines.push("END:VCALENDAR");
-      if (!count) return showToast("⚠️ Missing YYYY-MM-DD dates; please set start_date in config/meetings.json");
-      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${code.replace(/[^\w\-]+/g, "_")}_${starred.length ? "MyStarred" : "Schedule"}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`📅 Exported ${count} ${starred.length ? "starred" : "filtered"} session(s) (.ics)`);
-    }
-
-    function copyDeepLink() {
-      const u = new URL(window.location.href);
-      if (STATE.currentMeetingId) u.searchParams.set("meeting", STATE.currentMeetingId);
-      const urlStr = u.toString();
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(urlStr).then(() => showToast("🔗 Copied direct link to clipboard")).catch(() => prompt("Copy link:", urlStr));
-      } else {
-        prompt("Copy link:", urlStr);
-      }
-    }
-
-    function isDuringMeetingWindow(mObj) {
-      const s = String((mObj && mObj.start_date) || "").trim();
-      const e = String((mObj && mObj.end_date) || s).trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      // Active window: from 2 days before start_date through end_date
-      const startDt = new Date(s + "T00:00:00Z");
-      startDt.setUTCDate(startDt.getUTCDate() - 2);
-      const preStart = startDt.toISOString().slice(0, 10);
-      return today >= preStart && today <= e;
-    }
-
-    function resolvePollIntervalMs() {
-      if (STATE.refreshCadence !== "smart") {
-        return Math.max(60000, parseInt(STATE.refreshCadence, 10) || 1800000);
-      }
-      return isDuringMeetingWindow(STATE.meeting) ? 120000 : 1800000; // 2 min during meeting week, 30 min otherwise
-    }
-
-    function formatIntervalShort(ms) {
-      const mins = Math.round(ms / 60000);
-      return mins >= 60 ? `${Math.round(mins / 60)}h` : `${mins}m`;
-    }
-
-    function applyAutoRefreshTimer(notify = false) {
-      const btn = document.getElementById("btnAutoRefresh");
-      const sel = document.getElementById("selRefreshCadence");
-      if (sel) sel.disabled = !STATE.autoRefresh;
-      if (STATE.refreshTimer) { clearInterval(STATE.refreshTimer); STATE.refreshTimer = null; }
-      if (!STATE.autoRefresh) {
-        if (btn) {
-          btn.classList.remove("active");
-          btn.textContent = "📡 Auto: Off";
-        }
-        if (notify) showToast("⏸️ Auto-refresh paused");
-        return;
-      }
-      const ms = resolvePollIntervalMs();
-      STATE.activeIntervalMs = ms;
-      const lbl = formatIntervalShort(ms);
-      if (btn) {
-        btn.classList.add("active");
-        btn.textContent = STATE.refreshCadence === "smart" ? `📡 Auto: ${lbl}` : `📡 Auto: ${lbl}`;
-      }
-      STATE.refreshTimer = setInterval(() => {
-        if (document.hidden) return; // Skip background tab requests when minimized
-        refreshCurrentMeeting(false);
-      }, ms);
-      if (notify) {
-        const modeDesc = STATE.refreshCadence === "smart"
-          ? (isDuringMeetingWindow(STATE.meeting) ? "In-meeting mode: every 2 min" : "Off-meeting mode: every 30 min")
-          : `Every ${lbl}`;
-        showToast(`📡 Auto-refresh active (${modeDesc})`);
-      }
-    }
-
-    function onRefreshCadenceChange(val) {
-      STATE.refreshCadence = val || "smart";
-      if (!STATE.autoRefresh) STATE.autoRefresh = true;
-      applyAutoRefreshTimer(true);
-    }
-
-    function toggleAutoRefresh() {
-      STATE.autoRefresh = !STATE.autoRefresh;
-      applyAutoRefreshTimer(true);
-    }
-
-    async function loadMeetingById(mtId, manualNotify = false) {
-      const exactMatch = mtId ? STATE.manifest.find(x => x.id === mtId) : null;
-      const entry = exactMatch || STATE.manifest[0];
-      if (!entry) {
-        document.getElementById("contentBox").innerHTML = `<div class="empty">No published meeting schedules yet. Configure <code>config/meetings.json</code> and run GitHub Actions or publish from 3GPP Hub.</div>`;
-        return;
-      }
-      if (mtId && !exactMatch) {
-        showToast(`ℹ️ Meeting "${mtId}" is not in manifest yet; showing ${entry.meeting_code}.`);
-      }
-      STATE.currentMeetingId = entry.id;
-      document.getElementById("meetingSelect").value = entry.id;
       try {
-        const u = new URL(window.location.href);
-        u.searchParams.set("meeting", entry.id);
-        window.history.replaceState({}, "", u.toString());
+        const nr = await fetch("data/news.json?t=" + Date.now());
+        if (nr.ok) {
+          const nd = await nr.json();
+          STATE.news = nd.items || [];
+          document.getElementById("stNews").textContent = STATE.news.length;
+          document.getElementById("newsUpdated").textContent = nd.updated_at ? ("更新于 " + nd.updated_at) : "";
+        }
+      } catch (_) { document.getElementById("stNews").textContent = "0"; }
+      renderNews();
+      try {
+        const ir = await fetch("data/search_index.json?t=" + Date.now());
+        if (ir.ok) { STATE.index = (await ir.json()).items || []; }
       } catch (_) {}
-
-      const prevHash = STATE.items.map(x => `${itemFingerprint(x)}@${x.day_display}|${x.time_slot}|${x.room}|${x.status}`).join(";");
-      try {
-        const r = await fetch(`${entry.file}?t=${Date.now()}`, { cache: "no-store" });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const d = await r.json();
-        STATE.meeting = d.meeting || entry;
-        STATE.experimental = isMeetingExperimental(STATE.meeting, entry, d.items || []);
-        const selEl = document.getElementById("meetingSelect");
-        if (selEl && selEl.selectedOptions && selEl.selectedOptions[0]) {
-          const baseCode = STATE.meeting.meeting_code || entry.meeting_code || entry.id;
-          const dStr = (STATE.meeting.start_date || entry.start_date || "").slice(0, 7);
-          const stNow = getMeetingPhaseStatus(STATE.meeting, entry, d.items || []);
-          const stTag = stNow.tag || (STATE.experimental ? " [Ended]" : "");
-          selEl.selectedOptions[0].textContent = `${baseCode}${dStr ? " (" + dStr + ")" : ""}${stTag}`;
-        }
-        STATE.sourceFiles = d.source_files || entry.source_files || [];
-        STATE.sourceUrls = d.source_urls || [];
-        STATE.items = d.items || [];
-        STATE.lastSyncedAt = d.last_synced_at || entry.last_synced_at || "";
-        loadLocalPrefs();
-        renderHeader();
-        populateFacets();
-        renderAll();
-        if (STATE.autoRefresh && resolvePollIntervalMs() !== STATE.activeIntervalMs) {
-          applyAutoRefreshTimer(false);
-        }
-        if (manualNotify) {
-          const nextHash = STATE.items.map(x => `${itemFingerprint(x)}@${x.day_display}|${x.time_slot}|${x.room}|${x.status}`).join(";");
-          showToast(prevHash && prevHash !== nextHash ? "🔄 Schedule updated and refreshed!" : "✓ Already up to date");
-        }
-      } catch (e) {
-        document.getElementById("contentBox").innerHTML = `<div class="empty">❌ Failed to load schedule data (${esc(e.message)}). If previewing locally, run <code>python -m http.server</code> instead of opening via <code>file://</code>.</div>`;
-      }
     }
-
-    function switchMeeting(mtId) {
-      resetFilters();
-      loadMeetingById(mtId, false);
-    }
-
-    async function refreshCurrentMeeting(manualNotify) {
-      await loadManifest(manualNotify);
-    }
-
-    const WG_CATALOG_ORDER = [
-      "RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6",
-      "SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6",
-      "CT", "CT1", "CT3", "CT4", "CT6"
-    ];
-
-    function inferWgName(m) {
-      const w = String(m.wg_name || "").trim().toUpperCase();
-      if (w) return w;
-      const mc = String(m.meeting_code || m.id || "").trim().toUpperCase();
-      const hit = /^(RAN[1-6]?|SA[1-6]?|CT[1-6]?)/.exec(mc.replace(/[#_]/g, " "));
-      return hit ? hit[1] : "OTHER";
-    }
-
-    function getManifestBySelectedWg() {
-      const sw = STATE.selectedWg || "ALL";
-      if (sw === "ALL") return STATE.manifest;
-      if (sw === "SERIES_RAN") return STATE.manifest.filter(m => inferWgName(m).startsWith("RAN"));
-      if (sw === "SERIES_SA") return STATE.manifest.filter(m => inferWgName(m).startsWith("SA"));
-      if (sw === "SERIES_CT") return STATE.manifest.filter(m => inferWgName(m).startsWith("CT"));
-      return STATE.manifest.filter(m => inferWgName(m) === sw);
-    }
-
-    function getSelectedWgButtonLabel(counts, ranTotal, saTotal, ctTotal) {
-      const sw = STATE.selectedWg || "ALL";
-      if (sw === "ALL") return `🌐 All WGs (${STATE.manifest.length})`;
-      if (sw === "SERIES_RAN") return `📡 All RAN (${ranTotal})`;
-      if (sw === "SERIES_SA") return `🏗️ All SA (${saTotal})`;
-      if (sw === "SERIES_CT") return `🔌 All CT (${ctTotal})`;
-      const c = counts[sw] || 0;
-      const lbl = (sw === "RAN" || sw === "SA" || sw === "CT") ? `${sw} Plenary` : sw;
-      return `${lbl} (${c})`;
-    }
-
-    function rebuildWgAndMeetingSelectors() {
-      const counts = {};
-      for (const m of STATE.manifest) {
-        const w = inferWgName(m);
-        counts[w] = (counts[w] || 0) + 1;
-      }
-      const ranTotal = Object.entries(counts).filter(([k]) => k.startsWith("RAN")).reduce((a, b) => a + b[1], 0);
-      const saTotal = Object.entries(counts).filter(([k]) => k.startsWith("SA")).reduce((a, b) => a + b[1], 0);
-      const ctTotal = Object.entries(counts).filter(([k]) => k.startsWith("CT")).reduce((a, b) => a + b[1], 0);
-      const extraWgs = Object.keys(counts).filter(k => !WG_CATALOG_ORDER.includes(k) && k !== "OTHER");
-      const sw = STATE.selectedWg || "ALL";
-
-      const lblEl = document.getElementById("wgPickerLabel");
-      if (lblEl) lblEl.textContent = getSelectedWgButtonLabel(counts, ranTotal, saTotal, ctTotal);
-
-      const panel = document.getElementById("wgPanel");
-      if (panel) {
-        const renderCol = (seriesVal, seriesIcon, seriesTitle, total, list) => {
-          const pillsHtml = list.map(w => {
-            const cnt = counts[w] || 0;
-            const shortName = (w === "RAN" || w === "SA" || w === "CT") ? "Plenary" : w;
-            const cls = ["wg-pill", sw === w ? "active" : "", cnt === 0 ? "is-empty" : ""].filter(Boolean).join(" ");
-            return `<button type="button" class="${cls}" onclick="selectWgFromPanel('${w}')"><span>${shortName}</span><span class="wg-cnt">${cnt}</span></button>`;
-          }).join("");
-          return `
-            <div class="wg-col">
-              <button type="button" class="wg-series-btn ${sw === seriesVal ? "active" : ""}" onclick="selectWgFromPanel('${seriesVal}')">
-                <span>${seriesIcon} ${seriesTitle}</span>
-                <span class="wg-cnt">${total}</span>
-              </button>
-              <div class="wg-pills">${pillsHtml}</div>
-            </div>
-          `;
-        };
-
-        let html = `
-          <div class="wg-panel-top">
-            <button type="button" class="wg-all-btn ${sw === "ALL" ? "active" : ""}" onclick="selectWgFromPanel('ALL')">
-              <span>🌐 All WGs</span>
-              <span class="wg-cnt">${STATE.manifest.length}</span>
-            </button>
-            <span class="wg-panel-hint">Click a series or WG to filter</span>
-          </div>
-          <div class="wg-grid-3">
-            ${renderCol("SERIES_RAN", "📡", "RAN", ranTotal, ["RAN", "RAN1", "RAN2", "RAN3", "RAN4", "RAN5", "RAN6"])}
-            ${renderCol("SERIES_SA", "🏗️", "SA", saTotal, ["SA", "SA1", "SA2", "SA3", "SA4", "SA5", "SA6"])}
-            ${renderCol("SERIES_CT", "🔌", "CT", ctTotal, ["CT", "CT1", "CT3", "CT4", "CT6"])}
-          </div>
-        `;
-        if (extraWgs.length) {
-          html += `<div class="wg-extra-row"><span>Other:</span>` + extraWgs.map(w =>
-            `<button type="button" class="wg-pill ${sw === w ? "active" : ""}" onclick="selectWgFromPanel('${esc(w)}')"><span>${esc(w)}</span><span class="wg-cnt">${counts[w]}</span></button>`
-          ).join("") + `</div>`;
-        }
-        panel.innerHTML = html;
-      }
-
-      const filtered = getManifestBySelectedWg();
-      const sel = document.getElementById("meetingSelect");
-      if (sel) {
-        sel.innerHTML = filtered.length
-          ? filtered.map(m => {
-              const st = getMeetingPhaseStatus(m, m);
-              const statusTag = st.tag || (isMeetingExperimental(m, m) ? " [Ended]" : "");
-              const dateTag = m.start_date ? ` (${m.start_date.slice(0, 7)})` : "";
-              return `<option value="${esc(m.id)}">${esc(m.meeting_code + dateTag + statusTag)}</option>`;
-            }).join("")
-          : `<option value="">No synced schedule for this WG</option>`;
-      }
-      return filtered;
-    }
-
-    async function onWgFilterChange(wgVal) {
-      STATE.selectedWg = wgVal || "ALL";
-      try {
-        const u = new URL(window.location.href);
-        if (STATE.selectedWg === "ALL") u.searchParams.delete("wg");
-        else u.searchParams.set("wg", STATE.selectedWg);
-        window.history.replaceState({}, "", u.toString());
-      } catch (_) {}
-      const filtered = rebuildWgAndMeetingSelectors();
-      if (!filtered.length) {
-        STATE.currentMeetingId = "";
-        STATE.items = [];
-        document.getElementById("hdrMeta").innerHTML = `No schedule synced yet for <b>${esc(STATE.selectedWg)}</b>. Trigger GitHub Actions (with <code>wg_filter=${esc(STATE.selectedWg)}</code>) or publish from 3GPP Hub.`;
-        document.getElementById("bannersBox").innerHTML = "";
-        document.getElementById("contentBox").innerHTML = `<div class="empty">No schedule data synced yet for <b>${esc(STATE.selectedWg)}</b>.<br/>Run GitHub Actions <b>Auto Sync 3GPP Schedule</b> or publish from your local 3GPP Hub.</div>`;
-        return;
-      }
-      const nextId = filtered.some(x => x.id === STATE.currentMeetingId) ? STATE.currentMeetingId : filtered[0].id;
-      resetFilters();
-      await loadMeetingById(nextId, false);
-    }
-
-    async function loadManifest(manualNotify = false) {
-      try {
-        const r = await fetch(`data/manifest.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const d = await r.json();
-        STATE.manifest = d.meetings || [];
-
-        const sp = new URLSearchParams(window.location.search);
-        const urlWg = (sp.get("wg") || "").trim().toUpperCase();
-        const urlMt = (sp.get("meeting") || "").trim();
-        if (!STATE.currentMeetingId && urlWg) {
-          STATE.selectedWg = urlWg;
-        }
-        const filtered = rebuildWgAndMeetingSelectors();
-        const pool = filtered.length ? filtered : STATE.manifest;
-        let defaultEntry = pool[0] || null;
-        if (!STATE.currentMeetingId && !urlMt && !urlWg && pool.length) {
-          const ranPrefOrder = ["RAN2", "RAN1", "RAN", "RAN3", "RAN4", "RAN5"];
-          const ranPool = pool.filter(m => inferWgName(m).startsWith("RAN"));
-          if (ranPool.length) {
-            ranPool.sort((a, b) => {
-              const ia = ranPrefOrder.indexOf(inferWgName(a));
-              const ib = ranPrefOrder.indexOf(inferWgName(b));
-              return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-            });
-            defaultEntry = ranPool[0];
-          }
-        }
-        const targetId = STATE.currentMeetingId || urlMt || (defaultEntry ? defaultEntry.id : "");
-        await loadMeetingById(targetId, manualNotify);
-      } catch (e) {
-        document.getElementById("hdrMeta").textContent = "Failed to load manifest";
-        document.getElementById("contentBox").innerHTML = `<div class="empty">⚠️ Unable to load <code>data/manifest.json</code> (${esc(e.message)}).<br/>If previewing locally, run <code>python -m http.server 8080</code> and open <code>http://127.0.0.1:8080</code>.</div>`;
-      }
-    }
-
-    loadManifest(false).then(() => applyAutoRefreshTimer(false));
+    init();
   </script>
 </body>
 </html>
